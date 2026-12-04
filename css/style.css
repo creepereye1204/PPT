@@ -248,3 +248,10 @@ html.custom-cursor, html.custom-cursor * { cursor: none !important; }
 @keyframes fadein { from { opacity: 0; } to { opacity: .55; } }
 .card .bullets.check li::before, .card .bullets.cross li::before { background: none; }
 .two-col.tips .bullets.small li { font-size: 31px; }
+
+/* ---------- 근태앱 회의용 추가 ---------- */
+.agenda.compact { gap: 10px; }
+.agenda.compact li { padding: 14px 40px; }
+.agenda.compact .title { font-size: 38px; }
+.agenda.compact .desc { font-size: 26px; }
+.code.small:not([data-lang]) { color: #dfe4fb; }

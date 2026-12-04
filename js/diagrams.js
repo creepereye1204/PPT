@@ -526,6 +526,513 @@
     return tl;
   };
 
+  /* ================================================================
+   * 근태앱 회의용 도식
+   * ================================================================ */
+  const curve = (tl, tok, x0, y0, cx, cy, x1, y1, duration = 0.9) => {
+    const k = { t: 0 };
+    tl.set(k, { t: 0 });
+    tl.to(k, {
+      t: 1, duration, ease: 'power1.inOut',
+      onUpdate: () => {
+        const t = k.t, u = 1 - t;
+        gsap.set(tok, { x: u * u * x0 + 2 * u * t * cx + t * t * x1, y: u * u * y0 + 2 * u * t * cy + t * t * y1 });
+      },
+    });
+  };
+  const arrowLine = (s, x1, y1, x2, y2, col = C.muted) =>
+    add(s, 'line', { x1, y1, x2, y2, stroke: col, 'stroke-width': 2, 'marker-end': 'url(#arrow)' });
+
+  /* ================= 전체 그림: 하네스 · 루프 ================= */
+  D.overview = (el) => {
+    const s = svg(el);
+    const Y = 230;
+    const wiki = box(s, 20, Y - 60, 230, 120, { label: '깃랩 위키', sub: '사람이 읽는 곳', color: C.muted, size: 32 });
+    const repo = box(s, 330, Y - 60, 270, 120, { label: 'docs · CLAUDE.md', sub: 'Claude가 읽는 곳', color: C.c1, size: 24 });
+    const cc = box(s, 690, Y - 80, 290, 160, { label: 'Claude Code', sub: '하네스 · 루프 플러그인', color: C.c2, size: 38, fill: rgba(C.c2, 0.15), r: 32 });
+    const ver = box(s, 1070, Y - 60, 230, 120, { label: 'verify.sh', sub: '린트 + 테스트', color: C.c3, size: 32 });
+    const mr = box(s, 1380, Y - 60, 200, 120, { label: 'MR', sub: '머지는 사람', color: C.ok, size: 36 });
+    ver.label.setAttribute('font-family', "'JetBrains Mono', monospace");
+    arrowLine(s, 250, Y, 326, Y); arrowLine(s, 600, Y, 686, Y); arrowLine(s, 980, Y, 1066, Y); arrowLine(s, 1300, Y, 1376, Y);
+    text(s, 290, Y - 18, '옮김', { size: 20, color: C.muted, anchor: 'middle' });
+    add(s, 'path', { d: `M1185,${Y + 62} Q1030,460 840,${Y + 84}`, fill: 'none', stroke: C.c3, 'stroke-width': 2, 'stroke-dasharray': '8 8', 'marker-end': 'url(#arrowPink)' });
+    text(s, 1040, 440, '실패하면 고쳐서 다시', { size: 24, color: C.c3, anchor: 'middle', weight: 700 });
+    const perm = box(s, 690, 470, 290, 90, { label: 'settings.json', sub: '퍼미션 · 플러그인', color: C.c1, size: 26, subSize: 20 });
+    perm.label.setAttribute('font-family', "'JetBrains Mono', monospace");
+    add(s, 'line', { x1: 835, y1: 470, x2: 835, y2: Y + 84, stroke: C.line, 'stroke-width': 2, 'stroke-dasharray': '4 6' });
+    const res = text(s, 1185, 130, '', { size: 26, anchor: 'middle', weight: 800, mono: true });
+    const tok = dot(s, 12, '#fff');
+
+    const tl = gsap.timeline({ repeat: -1, repeatDelay: 1 });
+    tl.set(tok, { x: 135, y: Y, opacity: 0 }).set(res, { opacity: 0 });
+    tl.from([wiki, repo, cc, ver, mr, perm], { opacity: 0, y: 20, stagger: 0.12, duration: 0.45, ease: 'power3.out' });
+    tl.to(tok, { opacity: 1, duration: 0.2 });
+    const go = (x, d = 0.6) => tl.to(tok, { x, y: Y, duration: d, ease: 'power2.inOut' });
+    flash(tl, wiki, C.muted);
+    go(repo.cx); flash(tl, repo, C.c1);
+    go(cc.cx); flash(tl, cc, C.c2);
+    go(ver.cx); flash(tl, ver, C.c3);
+    tl.call(() => { res.textContent = '✗ ATT-015 실패'; res.setAttribute('fill', C.c3); });
+    tl.fromTo(res, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.3 });
+    curve(tl, tok, 1185, Y + 62, 1030, 460, 840, Y + 84);
+    flash(tl, cc, C.c2);
+    tl.to(tok, { x: cc.cx, y: Y, duration: 0.2 });
+    go(ver.cx); flash(tl, ver, C.ok);
+    tl.call(() => { res.textContent = '✓ 모든 규칙 통과'; res.setAttribute('fill', C.ok); });
+    go(mr.cx); flash(tl, mr, C.ok);
+    tl.to(tok, { opacity: 0, duration: 0.2 });
+    tl.to({}, { duration: 2 });
+    return tl;
+  };
+
+  /* ================= 01 문서: 저장소 vs 위키 분류 ================= */
+  D.docs = (el) => {
+    const s = svg(el);
+    const items = [
+      ['근태 계산 규칙', 1], ['장애 대응 절차', 0], ['코드 컨벤션', 1],
+      ['자주 오는 문의', 0], ['결정 기록', 1], ['회의록', 0],
+    ];
+    const q = box(s, 520, 220, 440, 160, { label: '바뀌면 코드·테스트도', sub: '바뀌어야 하나?', color: C.c2, size: 32, subSize: 32, fill: rgba(C.c2, 0.12), r: 28 });
+    q.sub.setAttribute('fill', C.fg); q.sub.setAttribute('font-weight', 700);
+    const binR = box(s, 1110, 20, 460, 270, { color: C.c1, r: 24 });
+    const binW = box(s, 1110, 320, 460, 270, { color: C.muted, r: 24 });
+    text(s, 1140, 66, '예 → 저장소 docs/', { size: 28, weight: 800, color: C.c1 });
+    text(s, 1140, 366, '아니오 → 깃랩 위키', { size: 28, weight: 800, color: C.muted });
+    const listR = [0, 1, 2].map((i) => text(s, 1140, 130 + i * 52, '', { size: 28 }));
+    const listW = [0, 1, 2].map((i) => text(s, 1140, 430 + i * 52, '', { size: 28 }));
+    add(s, 'path', { d: 'M960,300 C1030,300 1030,155 1106,155', fill: 'none', stroke: C.c1, 'stroke-width': 2, 'marker-end': 'url(#arrow)' });
+    add(s, 'path', { d: 'M960,300 C1030,300 1030,455 1106,455', fill: 'none', stroke: C.muted, 'stroke-width': 2, 'marker-end': 'url(#arrow)' });
+    const chip = box(s, 40, 255, 380, 90, { label: ' ', color: C.c1, size: 30, r: 45 });
+    const tl = gsap.timeline({ repeat: -1, repeatDelay: 1 });
+    tl.set([...listR, ...listW], { opacity: 0 }).set(chip, { opacity: 0, x: 0, y: 0, scale: 1 });
+    tl.from([q, binR, binW], { opacity: 0, scale: 0.9, transformOrigin: '50% 50%', stagger: 0.12, duration: 0.5 });
+    let r = 0, w = 0;
+    items.forEach(([name, toRepo]) => {
+      const col = toRepo ? C.c1 : C.muted;
+      const slot = toRepo ? listR[r++] : listW[w++];
+      tl.call(() => { chip.label.textContent = name; chip.rect.setAttribute('stroke', col); });
+      tl.fromTo(chip, { opacity: 0, x: -40, y: 0, scale: 1 }, { opacity: 1, x: 0, duration: 0.35 });
+      tl.to(chip, { x: 290, scale: 0.85, transformOrigin: '50% 50%', duration: 0.45, ease: 'power2.in' });
+      flash(tl, q, col);
+      tl.to(chip, { x: 900, y: toRepo ? -150 : 150, opacity: 0, scale: 0.5, duration: 0.45, ease: 'power2.in' });
+      tl.call(() => { slot.textContent = '· ' + name; });
+      tl.fromTo(slot, { opacity: 0, x: -15 }, { opacity: 1, x: 0, duration: 0.3 });
+      flash(tl, toRepo ? binR : binW, col, '<');
+    });
+    tl.to({}, { duration: 2.5 });
+    return tl;
+  };
+
+  /* ================= 02 퍼미션: 세 갈래 게이트 ================= */
+  D.perm = (el) => {
+    const s = svg(el);
+    const gate = box(s, 560, 180, 240, 240, { label: '게이트', sub: 'settings.json', color: C.c2, size: 40, fill: rgba(C.c2, 0.14), r: 120 });
+    gate.sub.setAttribute('font-family', "'JetBrains Mono', monospace");
+    const lanes = [
+      ['자동 허용', 'allow', C.ok, 90], ['확인 후 실행', 'ask', C.c1, 300], ['차단', 'deny', C.c3, 510],
+    ];
+    const L = lanes.map(([n, k, col, y]) => {
+      add(s, 'path', { d: `M800,300 C880,300 880,${y} 960,${y}`, fill: 'none', stroke: rgba(col, 0.6), 'stroke-width': 2, 'stroke-dasharray': '6 8' });
+      const g = box(s, 960, y - 50, 610, 100, { color: col, r: 20 });
+      text(s, 990, y - 8, n, { size: 30, weight: 800, color: col });
+      text(s, 990, y + 30, k, { size: 22, color: C.muted, mono: true });
+      g.log = text(s, 1250, y + 10, '', { size: 24, mono: true });
+      g.y = y;
+      return g;
+    });
+    const acts = [
+      ['Edit(src/attendance/calc)', 0, '그대로 실행'], ['Bash(./scripts/verify.sh)', 0, '그대로 실행'],
+      ['Bash(git commit)', 1, '사람에게 확인'], ['Read(.env)', 2, '실행 전 차단'], ['Bash(git push)', 2, '실행 전 차단'],
+    ];
+    const req = text(s, 40, 310, '', { size: 28, mono: true, weight: 600 });
+    const tok = dot(s, 12, '#fff');
+    const tl = gsap.timeline({ repeat: -1, repeatDelay: 1 });
+    tl.set(L.map((g) => g.log), { opacity: 0 }).set(tok, { opacity: 0 }).set(req, { opacity: 0 });
+    tl.from([gate, ...L], { opacity: 0, x: -20, stagger: 0.1, duration: 0.45 });
+    acts.forEach(([a, lane, msg]) => {
+      const g = L[lane], col = lanes[lane][2];
+      tl.call(() => { req.textContent = a; });
+      tl.fromTo(req, { opacity: 0, x: -20 }, { opacity: 1, x: 0, duration: 0.3 });
+      tl.set(tok, { x: 520, y: 300, opacity: 1, scale: 1 });
+      tl.to(tok, { x: 680, duration: 0.35, ease: 'power1.in' });
+      flash(tl, gate, col);
+      curve(tl, tok, 800, 300, 880, g.y, lane === 2 ? 930 : 1220, g.y, 0.6);
+      if (lane === 2) tl.to(tok, { scale: 3, opacity: 0, duration: 0.3 });
+      else tl.to(tok, { opacity: 0, duration: 0.2 });
+      flash(tl, g, col, '<');
+      tl.call(() => { g.log.textContent = `${a.split('(')[0]} → ${msg}`; g.log.setAttribute('fill', col); });
+      tl.fromTo(g.log, { opacity: 0 }, { opacity: 1, duration: 0.25 });
+      tl.to(req, { opacity: 0, duration: 0.2 }, '+=0.3');
+    });
+    tl.to({}, { duration: 2 });
+    return tl;
+  };
+
+  /* ================= 03 테스트: verify.sh 루프 ================= */
+  D.tests = (el) => {
+    const s = svg(el);
+    const cx = 400, cy = 300, R = 200;
+    add(s, 'circle', { cx, cy, r: R, fill: 'none', stroke: C.line, 'stroke-width': 3, 'stroke-dasharray': '2 10' });
+    const nodes = [['구현', -90, C.c1], ['verify.sh', 30, C.c3], ['판정', 150, C.c2]].map(([l, deg, col]) => {
+      const a = (deg * Math.PI) / 180;
+      const g = box(s, cx + Math.cos(a) * R - 100, cy + Math.sin(a) * R - 38, 200, 76, { label: l, color: col, size: 30, r: 38 });
+      g.a = deg;
+      return g;
+    });
+    nodes[1].label.setAttribute('font-family', "'JetBrains Mono', monospace");
+    const center = text(s, cx, cy + 16, '', { size: 46, weight: 800, anchor: 'middle', mono: true });
+    const PX = 820;
+    add(s, 'rect', { x: PX - 30, y: 20, width: 780, height: 560, rx: 24, fill: 'rgba(5,8,20,0.82)', stroke: C.line });
+    text(s, PX, 72, '반복 횟수', { size: 26, color: C.muted, weight: 700 });
+    add(s, 'rect', { x: PX, y: 92, width: 720, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' });
+    const bar = add(s, 'rect', { x: PX, y: 92, width: 0, height: 26, rx: 13, fill: C.c1 });
+    const budget = text(s, PX + 720, 72, '', { size: 24, color: C.muted, anchor: 'end', mono: true });
+    text(s, PX, 180, '검증 결과', { size: 26, color: C.muted, weight: 700 });
+    const results = ['ATT-015 자정 경계 실패', 'ATT-020 52시간 경계 실패', '모든 규칙 테스트 통과'];
+    const logs = results.map((_, i) => text(s, PX, 240 + i * 60, '', { size: 27, mono: true }));
+    const done = box(s, PX, 440, 720, 110, { label: '✓ 완료 신호 → MR', color: C.ok, size: 36, fill: rgba(C.ok, 0.12) });
+    const tok = dot(s, 14, C.c1);
+    const st = { a: -90 };
+    const place = () => gsap.set(tok, { x: cx + Math.cos((st.a * Math.PI) / 180) * R, y: cy + Math.sin((st.a * Math.PI) / 180) * R });
+    const tl = gsap.timeline({ repeat: -1, repeatDelay: 1 });
+    tl.set(st, { a: -90, onComplete: place }).set(logs, { opacity: 0 }).set(done, { opacity: 0, y: 20 })
+      .set(bar, { attr: { width: 0 } }).set(tok, { opacity: 1, scale: 1 });
+    tl.call(() => { budget.textContent = '0 / 10'; center.textContent = '#0'; });
+    tl.from(nodes, { scale: 0, transformOrigin: '50% 50%', stagger: 0.1, duration: 0.4, ease: 'back.out(2)' });
+    results.forEach((res, lap) => {
+      const pass = lap === results.length - 1;
+      tl.call(() => { center.textContent = `#${lap + 1}`; budget.textContent = `${lap + 1} / 10`; });
+      tl.to(bar, { attr: { width: 72 * (lap + 1) }, duration: 0.4 }, '<');
+      flash(tl, nodes[0], C.c1);
+      tl.to(st, { a: '+=120', duration: 0.6, ease: 'power1.inOut', onUpdate: place });
+      flash(tl, nodes[1], pass ? C.ok : C.c3);
+      tl.to(st, { a: '+=120', duration: 0.6, ease: 'power1.inOut', onUpdate: place });
+      flash(tl, nodes[2], pass ? C.ok : C.c3);
+      tl.call(() => { logs[lap].textContent = `#${lap + 1}  ${res}  ${pass ? '✓' : '✗'}`; logs[lap].setAttribute('fill', pass ? C.ok : C.c3); });
+      tl.fromTo(logs[lap], { opacity: 0, x: -20 }, { opacity: 1, x: 0, duration: 0.3 });
+      if (!pass) tl.to(st, { a: '+=120', duration: 0.6, ease: 'power1.inOut', onUpdate: place });
+    });
+    tl.to(tok, { x: done.cx - 320, y: done.cy, duration: 0.7, ease: 'power2.inOut' });
+    tl.to(tok, { opacity: 0, scale: 2, duration: 0.2 });
+    tl.to(done, { opacity: 1, y: 0, duration: 0.5, ease: 'back.out(2)' }, '<');
+    tl.to({}, { duration: 2.5 });
+    return tl;
+  };
+
+  /* ================= 04 컨벤션: 강제 파이프라인 ================= */
+  D.conv = (el) => {
+    const s = svg(el);
+    const Y = 220, X0 = 130, STEP = 268;
+    const st = [['파일 수정', 'Claude · 사람'], ['포매터', '훅: 수정 직후'], ['린터', '훅: 규칙 검사'], ['커밋 검사', '[#이슈] 형식'], ['CI', 'verify.sh'], ['main', '머지']];
+    add(s, 'line', { x1: X0, y1: Y, x2: X0 + STEP * 5, y2: Y, stroke: C.line, 'stroke-width': 6, 'stroke-linecap': 'round' });
+    const prog = add(s, 'line', { x1: X0, y1: Y, x2: X0, y2: Y, stroke: C.c1, 'stroke-width': 6, 'stroke-linecap': 'round' });
+    const nodes = st.map(([n, sub], i) => {
+      const x = X0 + i * STEP, g = add(s, 'g');
+      g.c = add(g, 'circle', { cx: x, cy: Y, r: 46, fill: '#0b1026', stroke: C.line, 'stroke-width': 3 });
+      text(g, x, Y + 12, String(i + 1), { size: 32, weight: 800, anchor: 'middle', mono: true });
+      text(g, x, Y - 72, n, { size: 30, weight: 700, anchor: 'middle' });
+      text(g, x, Y + 92, sub, { size: 22, color: C.muted, anchor: 'middle' });
+      g.x = x;
+      return g;
+    });
+    const warn = box(s, nodes[2].x - 230, 360, 460, 74, { label: '✗ 로그에 이름 원문 → 마스킹', color: C.c3, size: 26, fill: rgba(C.c3, 0.14) });
+    const fin = box(s, 430, 480, 740, 90, { label: '✓ 규칙을 지킨 코드만 main에', color: C.ok, size: 32, fill: rgba(C.ok, 0.12) });
+    const tl = gsap.timeline({ repeat: -1, repeatDelay: 1 });
+    tl.set(prog, { attr: { x2: X0 } }).set([warn, fin], { opacity: 0 })
+      .set(nodes.map((n) => n.c), { attr: { fill: '#0b1026', stroke: C.line } });
+    tl.from(nodes, { opacity: 0, y: 20, stagger: 0.08, duration: 0.4 });
+    const light = (i, col = C.c1) => {
+      tl.to(nodes[i].c, { attr: { fill: rgba(C.c2, 0.55), stroke: col }, duration: 0.25 });
+      tl.fromTo(nodes[i].c, { attr: { r: 46 } }, { attr: { r: 56 }, duration: 0.18, yoyo: true, repeat: 1 }, '<');
+    };
+    light(0);
+    tl.to(prog, { attr: { x2: nodes[1].x }, duration: 0.45 }); light(1);
+    tl.to(prog, { attr: { x2: nodes[2].x }, duration: 0.45 });
+    tl.to(nodes[2].c, { attr: { stroke: C.c3, fill: rgba(C.c3, 0.35) }, duration: 0.25 });
+    tl.fromTo(warn, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.3 });
+    tl.to(prog, { attr: { x2: nodes[0].x, stroke: C.c3 }, duration: 0.6, ease: 'power2.inOut' }, '+=0.6');
+    tl.to(warn, { opacity: 0, duration: 0.3 });
+    tl.set(prog, { attr: { stroke: C.c1 } });
+    tl.to(prog, { attr: { x2: nodes[2].x }, duration: 0.6 }); light(2, C.ok);
+    for (let i = 3; i < nodes.length; i++) { tl.to(prog, { attr: { x2: nodes[i].x }, duration: 0.45 }); light(i, i === 5 ? C.ok : C.c1); }
+    tl.fromTo(fin, { opacity: 0, scale: 0.9, transformOrigin: '50% 50%' }, { opacity: 1, scale: 1, duration: 0.5, ease: 'back.out(2)' });
+    tl.to({}, { duration: 2.5 });
+    return tl;
+  };
+
+  /* ================= 05 인수인계: 읽는 순서 ================= */
+  D.handover = (el) => {
+    const s = svg(el);
+    const Y = 200, X0 = 140, STEP = 264;
+    const st = [['위키 home', '문서 지도'], ['onboarding', '환경 · 계정'], ['README', '실행 · 배포'], ['CLAUDE.md', '핵심 규칙'], ['docs/domain', '근태 규칙'], ['결정 기록', '왜 이렇게?']];
+    add(s, 'line', { x1: X0, y1: Y, x2: X0 + STEP * 5, y2: Y, stroke: C.line, 'stroke-width': 6, 'stroke-linecap': 'round' });
+    const prog = add(s, 'line', { x1: X0, y1: Y, x2: X0, y2: Y, stroke: C.c1, 'stroke-width': 6, 'stroke-linecap': 'round' });
+    prog.style.filter = `drop-shadow(0 0 8px ${C.c1})`;
+    const nodes = st.map(([n, sub], i) => {
+      const x = X0 + i * STEP, g = add(s, 'g'), wiki = i < 2;
+      g.c = add(g, 'circle', { cx: x, cy: Y, r: 50, fill: '#0b1026', stroke: C.line, 'stroke-width': 3 });
+      text(g, x, Y + 12, String(i + 1), { size: 34, weight: 800, anchor: 'middle', mono: true });
+      text(g, x, Y - 78, n, { size: 28, weight: 700, anchor: 'middle', mono: !wiki && i !== 5 });
+      text(g, x, Y + 96, sub, { size: 23, color: C.muted, anchor: 'middle' });
+      g.x = x; g.col = wiki ? C.muted : C.c1;
+      return g;
+    });
+    const tagW = add(s, 'g');
+    add(tagW, 'rect', { x: X0 - 70, y: 340, width: STEP + 140, height: 46, rx: 23, fill: 'rgba(255,255,255,0.05)', stroke: C.muted });
+    text(tagW, X0 + STEP / 2, 371, '깃랩 위키', { size: 22, anchor: 'middle', color: C.muted, weight: 700 });
+    const tagR = add(s, 'g');
+    add(tagR, 'rect', { x: X0 + STEP * 2 - 70, y: 340, width: STEP * 3 + 140, height: 46, rx: 23, fill: rgba(C.c1, 0.08), stroke: C.c1 });
+    text(tagR, X0 + STEP * 3.5, 371, '저장소', { size: 22, anchor: 'middle', color: C.c1, weight: 700 });
+    const fin = box(s, 360, 450, 880, 100, { label: '✓ 문서만 보고 실행 · 테스트 · 배포 가능', color: C.ok, size: 32, fill: rgba(C.ok, 0.12) });
+    const tl = gsap.timeline({ repeat: -1, repeatDelay: 1 });
+    tl.set(prog, { attr: { x2: X0 } }).set(fin, { opacity: 0 }).set(nodes.map((n) => n.c), { attr: { fill: '#0b1026', stroke: C.line } });
+    tl.from(nodes, { opacity: 0, y: 20, stagger: 0.08, duration: 0.4 });
+    tl.from([tagW, tagR], { opacity: 0, duration: 0.4 });
+    nodes.forEach((n, i) => {
+      if (i) tl.to(prog, { attr: { x2: n.x }, duration: 0.5, ease: 'power1.inOut' });
+      tl.to(n.c, { attr: { fill: rgba(C.c2, 0.55), stroke: n.col }, duration: 0.25 });
+      tl.fromTo(n.c, { attr: { r: 50 } }, { attr: { r: 60 }, duration: 0.2, yoyo: true, repeat: 1 }, '<');
+      tl.to({}, { duration: 0.2 });
+    });
+    tl.fromTo(fin, { opacity: 0, scale: 0.9, transformOrigin: '50% 50%' }, { opacity: 1, scale: 1, duration: 0.5, ease: 'back.out(2)' });
+    tl.to({}, { duration: 2.5 });
+    return tl;
+  };
+
+  /* ================= 06 타스크: 안건별 배정 ================= */
+  D.tasks = (el) => {
+    const s = svg(el);
+    const rows = ['마크다운 문서 구성', '퍼미션 세팅', '테스트 기준', '코드 컨벤션', '깃랩 인수인계 위키', '암묵지 질문 및 문서화'];
+    const cols = [['담당', 760], ['리뷰', 960], ['산출물', 1160], ['상태', 1420]];
+    cols.forEach(([n, x]) => text(s, x, 40, n, { size: 24, color: C.muted, weight: 700, anchor: 'middle' }));
+    const R = rows.map((n, i) => {
+      const y = 70 + i * 88, g = add(s, 'g');
+      g.bg = add(g, 'rect', { x: 20, y, width: 1560, height: 72, rx: 16, fill: C.card, stroke: C.line });
+      text(g, 50, y + 46, n, { size: 28, weight: 700 });
+      g.cells = [
+        box(s, 690, y + 12, 140, 48, { label: '1명', color: C.c1, size: 22, r: 24 }),
+        box(s, 890, y + 12, 140, 48, { label: '1명', color: C.c2, size: 22, r: 24 }),
+        box(s, 1080, y + 12, 160, 48, { label: 'MR', color: C.c1, size: 22, r: 24 }),
+        box(s, 1330, y + 12, 180, 48, { label: '✓ 완료', color: C.ok, size: 22, r: 24, fill: rgba(C.ok, 0.15) }),
+      ];
+      return g;
+    });
+    const tl = gsap.timeline({ repeat: -1, repeatDelay: 1 });
+    tl.set(R.flatMap((r) => r.cells), { opacity: 0 });
+    tl.from(R, { opacity: 0, x: -30, stagger: 0.08, duration: 0.4 });
+    R.forEach((r) => {
+      tl.to(r.cells.slice(0, 3), { opacity: 1, stagger: 0.12, duration: 0.25 });
+      tl.to(r.bg, { attr: { stroke: C.c1 }, duration: 0.2 }, '<');
+    });
+    R.forEach((r) => {
+      tl.to(r.cells[3], { opacity: 1, duration: 0.25 });
+      tl.to(r.bg, { attr: { stroke: C.ok }, duration: 0.2 }, '<');
+    });
+    tl.to({}, { duration: 2.5 });
+    tl.set(R.map((r) => r.bg), { attr: { stroke: C.line } });
+    return tl;
+  };
+
+  /* ================= 07 암묵지: 머릿속 → 위키 → 저장소 ================= */
+  D.tacit = (el) => {
+    const s = svg(el);
+    const zones = [
+      ['머릿속', '인터뷰 · 문의 이력', C.c3, 20], ['깃랩 위키', 'TK-xxx', C.muted, 560], ['저장소', 'ATT-xxx + 테스트', C.c1, 1100],
+    ].map(([n, sub, col, x]) => {
+      const g = box(s, x, 20, 480, 560, { color: col, r: 28, fill: 'rgba(255,255,255,0.03)' });
+      text(s, x + 30, 72, n, { size: 32, weight: 800, color: col });
+      text(s, x + 30, 110, sub, { size: 22, color: C.muted, mono: sub.includes('-') });
+      g.x = x;
+      return g;
+    });
+    const card = (label, sub, col) => box(s, 60, 200, 400, 110, { label, sub, color: col, size: 28, subSize: 21 });
+    const a = card('퇴근 기록 누락 처리', '“퇴근 누르는 걸 자주 잊어요”', C.c3);
+    const b = card('월말 마감 순서', '“마감 전에 이걸 먼저 확인해요”', C.c3);
+    const stA = text(s, 0, 0, '', { size: 22, weight: 700, anchor: 'middle' });
+    const stB = text(s, 0, 0, '', { size: 22, weight: 700, anchor: 'middle' });
+    const tl = gsap.timeline({ repeat: -1, repeatDelay: 1 });
+    tl.set([a, b], { x: 0, y: 0, opacity: 0 }).set([stA, stB], { opacity: 0 });
+    tl.from(zones, { opacity: 0, y: 20, stagger: 0.12, duration: 0.45 });
+    const flow = (g, st, toRepo, yOff) => {
+      tl.call(() => { g.label.textContent = g === a ? '퇴근 기록 누락 처리' : '월말 마감 순서'; g.rect.setAttribute('stroke', C.c3); });
+      tl.fromTo(g, { opacity: 0, x: 0, y: yOff }, { opacity: 1, duration: 0.4 });
+      tl.to(g, { x: 540, duration: 0.7, ease: 'power2.inOut' }, '+=0.3');
+      tl.call(() => { g.label.textContent = g === a ? 'TK-007 퇴근 누락' : 'TK-012 월말 마감'; g.rect.setAttribute('stroke', C.muted); st.textContent = '수집됨'; st.setAttribute('fill', C.muted); });
+      tl.set(st, { attr: { x: 800, y: 200 + yOff + 140 } });
+      tl.fromTo(st, { opacity: 0 }, { opacity: 1, duration: 0.25 });
+      flash(tl, zones[1], C.muted);
+      tl.call(() => { st.textContent = '검증됨 ✓'; st.setAttribute('fill', C.ok); }, null, '+=0.6');
+      if (toRepo) {
+        tl.to(g, { x: 1080, duration: 0.7, ease: 'power2.inOut' }, '+=0.4');
+        tl.to(st, { opacity: 0, duration: 0.2 }, '<');
+        tl.call(() => { g.label.textContent = 'ATT-031 + 테스트'; g.rect.setAttribute('stroke', C.c1); g.sub.textContent = '코드에 영향 → 저장소로'; });
+        flash(tl, zones[2], C.c1);
+      } else {
+        tl.call(() => { g.sub.textContent = '운영 노하우 → 위키에 유지'; });
+      }
+    };
+    flow(a, stA, true, 0);
+    flow(b, stB, false, 200);
+    tl.to({}, { duration: 2.5 });
+    tl.call(() => { a.sub.textContent = '“퇴근 누르는 걸 자주 잊어요”'; b.sub.textContent = '“마감 전에 이걸 먼저 확인해요”'; });
+    return tl;
+  };
+
+  /* ================= 정리: 일곱 안건이 모여 착수 ================= */
+  D.summary = (el) => {
+    const s = svg(el);
+    const cx = 800, cy = 300;
+    const names = ['문서 구성', '퍼미션', '테스트 기준', '코드 컨벤션', '인수인계 위키', '타스크 분배', '암묵지'];
+    const lines = [], chips = names.map((n, i) => {
+      const a = ((i / names.length) * 360 - 90) * Math.PI / 180;
+      const x = cx + Math.cos(a) * 560, y = cy + Math.sin(a) * 230;
+      lines.push(add(s, 'line', { x1: x, y1: y, x2: cx, y2: cy, stroke: C.line, 'stroke-width': 2, 'stroke-dasharray': '6 8' }));
+      return box(s, x - 120, y - 34, 240, 68, { label: n, color: [C.c1, C.c2, C.c3][i % 3], size: 26, r: 34 });
+    });
+    const core = box(s, cx - 170, cy - 70, 340, 140, { label: '착수 준비 완료', sub: '이슈 · 담당 · 기한', color: C.ok, size: 34, fill: rgba(C.ok, 0.14), r: 70 });
+    const tl = gsap.timeline();
+    tl.set(core, { opacity: 0, scale: 0.6, transformOrigin: '50% 50%' });
+    tl.from(chips, { opacity: 0, scale: 0.6, transformOrigin: '50% 50%', stagger: 0.12, duration: 0.45, ease: 'back.out(2)' });
+    tl.from(lines, { opacity: 0, stagger: 0.06, duration: 0.3 }, '<0.3');
+    tl.to(core, { opacity: 1, scale: 1, duration: 0.6, ease: 'back.out(1.8)' });
+    const pulse = gsap.timeline({ repeat: -1 });
+    chips.forEach((c, i) => {
+      pulse.to(lines[i], { attr: { stroke: C.c1 }, duration: 0.25, yoyo: true, repeat: 1 });
+      flash(pulse, c, C.c1, '<');
+    });
+    pulse.to(core.rect, { attr: { 'stroke-width': 6 }, duration: 0.35, yoyo: true, repeat: 1 });
+    pulse.to({}, { duration: 0.6 });
+    tl.add(pulse, '+=0.3');
+    return tl;
+  };
+
+  /* ================= 추가 제안: 의견 → 배포 파이프라인 (스택 예시) ================= */
+  D.pipeline = (el) => {
+    const s = svg(el);
+    const X = [130, 410, 690, 970, 1250], W = 240, H = 86, YS = [70, 262, 454];
+    const lanes = ['요청', '개발', '운영'];
+    lanes.forEach((l, i) => text(s, 20, YS[i] + 52, l, { size: 26, weight: 800, color: C.muted }));
+    [['AI', C.c2], ['사람 승인', C.c3], ['시스템', C.c1], ['배포', C.ok]].forEach(([n, col], i) => {
+      add(s, 'rect', { x: 860 + i * 180, y: 14, width: 22, height: 22, rx: 6, fill: rgba(col, 0.3), stroke: col });
+      text(s, 892 + i * 180, 32, n, { size: 22, color: C.muted });
+    });
+    const spec = [
+      [0, 0, '의견 폼', '근태 앱 · 웹', C.c1],
+      [0, 1, 'API 서버', '기존 백엔드 · DB', C.c1],
+      [0, 2, 'Claude API', '1차 검토 · 분류', C.c2],
+      [0, 3, '자동 답장', '메일 · 사내 메신저', C.c1],
+      [0, 4, 'GitLab 이슈', '라벨 · 중복 확인', C.c1],
+      [1, 4, '담당자 승인', 'approved 라벨', C.c3],
+      [1, 3, 'Webhook → CI', 'GitLab Runner', C.c1],
+      [1, 2, 'Claude Code', '하네스 · 루프 플러그인', C.c2],
+      [1, 1, 'AI 리뷰 에이전트', '별도 세션 · 체크리스트', C.c2],
+      [1, 0, '사람 리뷰 · 승인', '보호 브랜치 · MR 승인', C.c3],
+      [2, 0, 'CI 배포 잡', '배포 금지 시간 확인', C.c1],
+      [2, 1, '그린 v2 기동', 'Docker · 헬스체크', C.ok],
+      [2, 2, 'Nginx 전환', '블루 → 그린', C.ok],
+      [2, 3, '모니터링', '오류율 · 롤백 기준', C.c1],
+      [2, 4, '결과 알림', '요청자에게 답장', C.c1],
+    ];
+    const nodes = spec.map(([r, c, l, sub, col]) => {
+      const g = box(s, X[c], YS[r], W, H, { label: l, sub, color: col, size: 27, subSize: 19 });
+      g.col = col;
+      return g;
+    });
+    for (let i = 0; i < nodes.length - 1; i++) {
+      const a = nodes[i], b = nodes[i + 1];
+      if (spec[i][0] === spec[i + 1][0]) {
+        const dir = Math.sign(b.cx - a.cx);
+        arrowLine(s, a.cx + dir * (W / 2), a.cy, b.cx - dir * (W / 2 + 4), b.cy);
+      } else {
+        arrowLine(s, a.cx, a.cy + H / 2, b.cx, b.cy - H / 2 - 4);
+      }
+    }
+    const gateT = text(s, 0, 0, '', { size: 22, weight: 800, anchor: 'middle' });
+    const tok = dot(s, 12, '#fff');
+    const tl = gsap.timeline({ repeat: -1, repeatDelay: 1 });
+    tl.set(tok, { x: nodes[0].cx, y: nodes[0].cy, opacity: 0 }).set(gateT, { opacity: 0 });
+    tl.from(nodes, { opacity: 0, y: 16, stagger: 0.05, duration: 0.35 });
+    tl.to(tok, { opacity: 1, duration: 0.2 });
+    nodes.forEach((n, i) => {
+      if (i) tl.to(tok, { x: n.cx, y: n.cy, duration: 0.45, ease: 'power2.inOut' });
+      flash(tl, n, n.col);
+      if (n.col === C.c3) {
+        tl.call(() => { gateT.textContent = '승인 대기…'; gateT.setAttribute('fill', C.c3); });
+        tl.set(gateT, { attr: { x: n.cx, y: n.cy - H / 2 - 12 } });
+        tl.to(gateT, { opacity: 1, duration: 0.2 });
+        tl.call(() => { gateT.textContent = '✓ 승인'; gateT.setAttribute('fill', C.ok); }, null, '+=0.8');
+        tl.to(gateT, { opacity: 0, duration: 0.3 }, '+=0.5');
+      }
+    });
+    tl.to(tok, { opacity: 0, duration: 0.2 });
+    tl.to({}, { duration: 1.5 });
+    return tl;
+  };
+
+  /* ================= 추가 제안: 블루그린 무중단 배포 ================= */
+  D.bluegreen = (el) => {
+    const s = svg(el);
+    const users = box(s, 380, 14, 300, 70, { label: '직원 앱 · 웹', color: C.muted, size: 28 });
+    const lb = box(s, 350, 140, 360, 92, { label: 'Nginx 로드밸런서', sub: '전환 · 즉시 롤백', color: C.c1, size: 28 });
+    const blue = box(s, 60, 300, 380, 110, { label: '블루 · v1', sub: '지금 서비스 중', color: C.c1, size: 32, subSize: 22 });
+    const green = box(s, 620, 300, 380, 110, { label: '그린 · v2', sub: '배포 대기', color: C.ok, size: 32, subSize: 22 });
+    const db = box(s, 280, 482, 500, 96, { label: 'PostgreSQL · Redis', sub: '하위 호환 마이그레이션 · 세션 공유', color: C.c2, size: 28, subSize: 21 });
+    add(s, 'line', { x1: 530, y1: 84, x2: 530, y2: 136, stroke: C.muted, 'stroke-width': 2, 'marker-end': 'url(#arrow)' });
+    const pB = add(s, 'path', { d: 'M450,232 L450,266 L250,266 L250,296', fill: 'none', stroke: C.c1, 'stroke-width': 3, 'marker-end': 'url(#arrow)' });
+    const pG = add(s, 'path', { d: 'M610,232 L610,266 L810,266 L810,296', fill: 'none', stroke: C.line, 'stroke-width': 2, 'stroke-dasharray': '8 8', 'marker-end': 'url(#arrow)' });
+    add(s, 'line', { x1: 250, y1: 410, x2: 400, y2: 478, stroke: C.line, 'stroke-width': 2 });
+    add(s, 'line', { x1: 810, y1: 410, x2: 660, y2: 478, stroke: C.line, 'stroke-width': 2 });
+    add(s, 'rect', { x: 1080, y: 14, width: 500, height: 564, rx: 22, fill: 'rgba(5,8,20,0.8)', stroke: C.line });
+    text(s, 1110, 66, '전환 순서', { size: 28, weight: 800, color: C.muted });
+    const steps = ['그린에 v2 배포', '헬스체크 · 스모크 테스트', 'Nginx를 그린으로 전환', '블루는 대기 → 문제 시 되돌림'].map((t, i) => {
+      const g = add(s, 'g');
+      g.c = add(g, 'circle', { cx: 1130, cy: 140 + i * 110, r: 22, fill: '#0b1026', stroke: C.line, 'stroke-width': 2 });
+      text(g, 1130, 148 + i * 110, String(i + 1), { size: 22, weight: 800, anchor: 'middle', mono: true });
+      g.t = text(g, 1170, 148 + i * 110, t, { size: 25, color: C.muted });
+      return g;
+    });
+    const st = { t: blue };
+    const tl = gsap.timeline();
+    const loop = gsap.timeline({ repeat: -1, repeatDelay: 1 });
+    const on = (i, col) => {
+      loop.to(steps[i].c, { attr: { fill: rgba(col, 0.5), stroke: col }, duration: 0.25 });
+      loop.call(() => steps[i].t.setAttribute('fill', C.fg), null, '<');
+    };
+    loop.call(() => {
+      st.t = blue; blue.sub.textContent = '지금 서비스 중'; green.sub.textContent = '배포 대기';
+      steps.forEach((g) => g.t.setAttribute('fill', C.muted));
+      pB.setAttribute('stroke', C.c1); pB.setAttribute('stroke-width', 3); pB.removeAttribute('stroke-dasharray');
+      pG.setAttribute('stroke', C.line); pG.setAttribute('stroke-width', 2); pG.setAttribute('stroke-dasharray', '8 8');
+    });
+    loop.set(steps.map((g) => g.c), { attr: { fill: '#0b1026', stroke: C.line } });
+    loop.set(blue, { opacity: 1 }).set(green, { opacity: 0.4 });
+    loop.to({}, { duration: 1 });
+    on(0, C.c1); loop.to(green, { opacity: 1, duration: 0.5 }, '<');
+    loop.call(() => { green.sub.textContent = 'v2 배포 완료'; });
+    on(1, C.ok); flash(loop, green, C.ok, '<');
+    loop.call(() => { green.sub.textContent = '헬스체크 ✓'; }, null, '+=0.6');
+    on(2, C.ok); flash(loop, lb, C.c1, '<');
+    loop.call(() => {
+      st.t = green; green.sub.textContent = '지금 서비스 중'; blue.sub.textContent = '대기 (롤백용)';
+      pG.setAttribute('stroke', C.ok); pG.setAttribute('stroke-width', 3); pG.removeAttribute('stroke-dasharray');
+      pB.setAttribute('stroke', C.line); pB.setAttribute('stroke-width', 2); pB.setAttribute('stroke-dasharray', '8 8');
+    });
+    loop.to(blue, { opacity: 0.45, duration: 0.4 });
+    on(3, C.c3);
+    loop.to({}, { duration: 3.5 });
+    tl.add(loop, 0);
+    for (let i = 0; i < 5; i++) {
+      const d = dot(s, 9, C.c1);
+      const run = gsap.timeline({ repeat: -1, repeatRefresh: true, delay: i * 0.4 });
+      run.set(d, { x: 530, y: 50, opacity: 1 })
+        .to(d, { y: 186, duration: 0.5, ease: 'none' })
+        .to(d, { x: () => st.t.cx, y: () => st.t.cy, duration: 0.6, ease: 'power1.in' })
+        .to(d, { opacity: 0, duration: 0.15 });
+      tl.add(run, 0);
+    }
+    return tl;
+  };
+
   /* ---------- 재생 관리 ---------- */
   let active = null;
   document.addEventListener('slide:enter', (e) => {
