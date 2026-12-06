@@ -1,5 +1,5 @@
 """
-슬라이드 생성기 — 내용은 이 파일의 데이터만 고치면 됩니다.
+AX 세팅 발표 슬라이드 생성기 — 내용은 이 파일의 데이터만 고치면 됩니다.
     python3 build.py   →  index.html 재생성
 """
 import html
@@ -9,356 +9,361 @@ ROOT = Path(__file__).parent
 esc = lambda s: html.escape(s, quote=False)
 
 AGENDA = [
-    ('01', '마크다운 문서 구성', '어디에, 어떤 형식으로 적을까'),
-    ('02', '퍼미션 세팅', 'Claude에게 어디까지 맡길까'),
-    ('03', '테스트 기준', '무엇을 통과하면 완료인가'),
-    ('04', '코드 컨벤션', '규칙을 어떻게 지키게 할까'),
-    ('05', '깃랩 인수인계 위키', '다음 사람이 무엇을 보고 이어받나'),
-    ('06', '타스크 분배', '누가, 무엇을, 언제까지'),
-    ('07', '암묵지 질문 및 문서화', '위키에 어떻게 적을건지'),
-]
-
-TOPICS = [
-    # ------------------------------------------------------------------ 01
-    dict(no='01', bg='flow', title='마크다운 문서 구성', tag='어디에, 어떤 형식으로 적을까',
-         history=[
-             '<b>Claude Code</b>는 작업을 시작할 때 저장소의 <b>CLAUDE.md</b>를 자동으로 읽는다',
-             '반대로 <b>깃랩 위키</b>는 Claude가 스스로 읽지 않는다 — 루프 중에는 없는 문서',
-             '같은 규칙이 두 곳에 있으면 결국 하나는 낡고, Claude는 낡은 쪽을 따를 수 있다',
-             '근태 규칙은 급여·법과 직결 — 사람마다 다르게 읽히는 서술형은 위험하다',
-         ],
-         concepts=[
-             ('저장소 vs 위키', '무엇을 기준으로 나눌까? 코드·테스트에 영향을 주는가?'),
-             ('docs/ 구조', 'domain · conventions · testing · harness · decisions로 나눌까?'),
-             ('근태 규칙 형식', '서술형으로 둘까, 표 + 규칙 ID(ATT-xxx)로 둘까?'),
-             ('CLAUDE.md 범위', '무엇을, 몇 줄까지 적을까?'),
-             ('문서 상단 양식', '담당자 · 최종 확인일을 필수로 할까?'),
-             ('승인 방법', '문서 추가·수정은 누가 승인할까?'),
-         ],
-         diagram='docs', diagram_title='어디에 적을지는 질문 하나로 정한다',
-         diagram_caption='“바뀌면 코드나 테스트도 바뀌어야 하나?” — 예: 저장소 docs/ · 아니오: 깃랩 위키',
-         ex_title='예시 제안안 · 근태 규칙 표', lang='',
-         code='''# 근태 규칙  (담당: [인사팀] · 최종 확인: 2026-12-04)
-
-| ID      | 조건             | 결과              | 근거        | 테스트         |
-|---------|------------------|-------------------|-------------|----------------|
-| ATT-012 | 22시~06시 근무   | 야간근무로 집계   | 인사팀 확인 | test_ATT_012_* |
-| ATT-015 | 자정을 넘긴 근무 | [미확정]          | -           | test_ATT_015_* |
-| ATT-020 | 주 52시간 초과   | 경고 + 승인 필요  | 근로기준법  | test_ATT_020_* |
-
-# 확인되지 않은 규칙은 [미확정]으로 두고 구현하지 않는다''',
-         caption='docs/domain/attendance-rules.md — 규칙 ID를 테스트 이름에 넣으면 어떤 규칙이 깨졌는지 바로 보인다',
-         pros=['Claude가 매번 같은 규칙을 읽는다', '규칙과 테스트가 ID로 연결된다',
-               '문서가 코드와 함께 버전 관리된다', '신규 담당자가 문서 지도 하나로 시작'],
-         cons=['비개발자(인사팀)는 저장소 수정이 어렵다', '초기 정리에 시간이 든다',
-               '예외가 많으면 표가 길어진다', '위키와의 경계가 애매한 경우가 생긴다'],
-         do=['정본은 한 곳, 나머지는 링크만', 'CLAUDE.md는 100줄 이내로 짧게',
-             '규칙 변경 MR에 문서 수정 포함', '문서 상단에 담당자·확인일'],
-         dont=['같은 규칙을 위키와 저장소에 복붙', '실제 근태 데이터를 예시로 쓰기',
-               '근거 없는 규칙을 먼저 구현', 'CLAUDE.md에 모든 것을 몰아넣기'],
-         ),
-    # ------------------------------------------------------------------ 02
-    dict(no='02', bg='grid', title='퍼미션 세팅', tag='Claude에게 어디까지 맡길까',
-         history=[
-             'Claude Code는 <b>.claude/settings.json</b>의 <b>allow · ask · deny</b> 규칙으로 도구 사용을 제어한다',
-             '루프가 도는 동안 사람이 매번 승인하지 않는다 — 막을 것은 설정으로 막아야 한다',
-             '근태 데이터는 출퇴근 시각·위치가 담긴 <b>개인정보</b>다',
-             '팀 공유 설정(settings.json)과 개인 설정(settings.local.json)을 나눌 수 있다',
-         ],
-         concepts=[
-             ('자동 허용', '묻지 않고 해도 되는 일은? 코드 수정, 테스트 실행?'),
-             ('확인 후 실행', '실행 전에 꼭 물어볼 일은? 커밋, 패키지 설치?'),
-             ('차단', '절대 못 하게 막을 일은? .env, 운영 DB, push?'),
-             ('팀 vs 개인', '어디까지 공유 설정으로 고정할까?'),
-             ('플러그인', '하네스 · 루프 플러그인을 팀 설정으로 켤까?'),
-             ('변경 승인', '퍼미션 변경은 누가 승인할까?'),
-         ],
-         diagram='perm', diagram_title='모든 행동은 세 갈래 게이트를 지난다',
-         diagram_caption='자동 허용은 그대로 통과, 확인은 사람에게 묻고, 차단은 실행 전에 막힌다',
-         ex_title='예시 제안안 · .claude/settings.json', lang='json',
-         code='''{
-  "permissions": {
-    "allow": ["Bash(./scripts/verify.sh)", "Bash(git status)", "Bash(git diff:*)"],
-    "ask":   ["Bash(git commit:*)", "Bash(npm install:*)"],
-    "deny":  ["Read(./.env*)", "Bash(git push:*)", "Bash(psql:*)"]
-  },
-  "enabledPlugins": {
-    "ralph-loop@claude-plugins-official": true,
-    "[하네스 플러그인]@claude-plugins-official": true
-  }
-}''',
-         caption='명령 이름(npm, psql)은 실제 스택에 맞게 바꾼다 · 플러그인 이름은 공식 마켓플레이스에서 확인',
-         pros=['루프가 사람 승인 없이 빠르게 돈다', '위험한 명령은 설정에서 차단',
-               '팀원 모두 같은 규칙으로 작업', '개인 실험은 local 설정으로 분리'],
-         cons=['허용 범위가 좁으면 확인 요청이 잦다', '스택이 바뀌면 규칙도 갱신',
-               'deny에서 빠진 것은 막히지 않는다', '설정 실수는 팀 전체에 영향'],
-         do=['차단 목록부터 먼저 합의', 'settings.json 변경은 MR로 리뷰',
-             '민감 파일은 Read 단계에서 차단', '개인 설정은 .gitignore'],
-         dont=['편하다고 전부 allow', '프롬프트에 비밀번호·키 넣기',
-               '운영 DB 접속 허용', '차단 목록 없이 루프 실행'],
-         ),
-    # ------------------------------------------------------------------ 03
-    dict(no='03', bg='orbit', title='테스트 기준', tag='무엇을 통과하면 완료인가',
-         history=[
-             '<b>주 52시간</b>은 2018년 7월 300인 이상 사업장부터, 2021년 7월 5인 이상 전체로 확대됐다',
-             '근무시간·연차·야간·휴일 계산이 틀리면 <b>급여와 법적 문제</b>로 바로 이어진다',
-             '루프는 “완료”를 스스로 선언한다 — 기준이 없으면 미완성도 완료가 된다',
-             '그래서 완료 기준은 문서가 아니라 <b>통과해야 하는 검사</b>로 정한다',
-         ],
-         concepts=[
-             ('필수 테스트 대상', '어떤 근태 규칙은 반드시 테스트할까?'),
-             ('경계 사례', '자정·월말·공휴일·52시간 경계를 넣을까?'),
-             ('완료 판정', '무엇을 통과하면 루프를 끝낼까?'),
-             ('최대 반복', '몇 번 실패하면 사람에게 넘길까?'),
-             ('테스트 데이터', '실제 데이터 없이 어떻게 만들까?'),
-             ('도구와 목표', '테스트 프레임워크와 커버리지 목표는?'),
-         ],
-         diagram='tests', diagram_title='검증을 통과할 때까지 돈다',
-         diagram_caption='verify.sh가 통과해야만 완료 신호 — 최대 반복 횟수를 넘으면 사람에게 넘긴다',
-         ex_title='예시 제안안 · scripts/verify.sh', lang='shell',
-         code='''#!/usr/bin/env bash
-# 루프 완료 판정: 이 스크립트가 0으로 끝나야 "완료"
-set -euo pipefail
-
-[린트 명령]                        # 예: npm run lint
-[테스트 명령] tests/attendance     # 규칙 ID별 테스트
-
-echo "verify: OK"''',
-         caption='CI(.gitlab-ci.yml)에서도 같은 스크립트를 돌린다 — 로컬과 CI의 기준이 같아진다',
-         pros=['완료 기준이 사람마다 달라지지 않는다', '계산 오류를 배포 전에 잡는다',
-               '루프가 스스로 고치며 수렴한다', '로컬과 CI 기준이 같다'],
-         cons=['초기 테스트 케이스 작성 비용', '테스트가 틀리면 틀린 걸 통과시킨다',
-               '경계 사례를 다 떠올리기 어렵다', '실행이 느리면 루프도 느려진다'],
-         do=['규칙 ID마다 테스트 1개 이상', '경계값부터 테스트',
-             '더미 데이터는 fixtures/에', '최대 반복 횟수 지정'],
-         dont=['실제 직원 데이터로 테스트', '테스트 없이 계산 로직 수정',
-               '대충 돌아가면 완료 처리', '실패하는 테스트를 지워서 통과'],
-         ),
-    # ------------------------------------------------------------------ 04
-    dict(no='04', bg='waves', title='코드 컨벤션', tag='규칙을 어떻게 지키게 할까',
-         history=[
-             '근태앱에서 특히 까다로운 곳은 <b>날짜·시간 처리</b> — 타임존과 자정 경계',
-             '사람마다 Claude에게 다르게 시키면 코드 스타일이 제각각이 된다',
-             '로그에 이름·위치가 남으면 그 자체가 개인정보 유출 경로가 된다',
-             'Claude Code <b>훅</b>으로 파일 수정 직후 포매터·린터를 자동 실행할 수 있다',
-         ],
-         concepts=[
-             ('날짜·시간', 'KST 기준? 저장 형식은? 자정 경계는?'),
-             ('로그 개인정보', '이름·위치를 남기지 않거나 마스킹할까?'),
-             ('계산 로직 위치', '근태 계산을 한 모듈에만 둘까?'),
-             ('강제 방법', '문서로 둘까, 훅·CI로 강제할까?'),
-             ('커밋 메시지', '어떤 형식으로, 이슈 번호를 넣을까?'),
-             ('브랜치 이름', 'feature/이슈번호-설명 형식으로 할까?'),
-         ],
-         diagram='conv', diagram_title='규칙은 문서가 아니라 파이프라인이 지킨다',
-         diagram_caption='수정 → 훅(포맷·린트) → 커밋 검사 → CI — 어긴 코드는 main에 들어가지 못한다',
-         ex_title='예시 제안안 · docs/conventions.md', lang='',
-         code='''# 코드 컨벤션  (담당: [개발 리드] · 최종 확인: 2026-12-04)
-
-## 날짜·시간
-- 기준 타임존은 Asia/Seoul (KST)
-- 자정을 넘긴 근무는 ATT-015 규칙을 따른다
-
-## 로그
-- 이름 · 위치 · 사번은 마스킹 후 기록
-
-## 커밋 · 브랜치
-- 커밋: "[#이슈번호] 요약"
-- 브랜치: feature/이슈번호-설명''',
-         caption='도구로 강제할 수 있는 규칙은 린터·훅으로, 판단이 필요한 규칙만 문서로',
-         pros=['사람과 Claude 모두 같은 스타일', '시간 처리 버그를 줄인다',
-               '리뷰가 스타일 대신 로직에 집중', '개인정보 노출 위험 감소'],
-         cons=['초기 린터 설정 비용', '기존 코드와 충돌 정리 필요',
-               '규칙이 많으면 개발 속도 저하', '예외 처리 기준이 따로 필요'],
-         do=['강제할 수 있는 건 도구로', '시간 규칙은 규칙 ID와 연결',
-             'CLAUDE.md에는 핵심만 요약', '규칙 변경은 MR로'],
-         dont=['말로만 합의하고 끝내기', '타임존 없이 시간 저장',
-               '로그에 개인정보 원문', '사람마다 다른 포매터'],
-         ),
-    # ------------------------------------------------------------------ 05
-    dict(no='05', bg='neural', title='깃랩 인수인계 위키', tag='다음 사람이 무엇을 보고 이어받나',
-         history=[
-             'AI로 개발하면 <b>코드는 있는데 의도를 아는 사람이 없는</b> 상태가 되기 쉽다',
-             '깃랩 위키는 그 자체로 git 저장소 — 버전 관리와 clone이 가능하다',
-             '운영 노하우·장애 대응은 코드보다 사람에게 남아 있는 경우가 많다',
-             '완료 기준이 없으면 “다 넘겼다”의 의미가 사람마다 다르다',
-         ],
-         concepts=[
-             ('읽는 순서', '새 담당자는 무엇부터 읽을까?'),
-             ('위키 목차', '운영·장애·FAQ·암묵지·연락처·회의록?'),
-             ('페이지 양식', '담당자·최종 확인일·관련 문서 링크?'),
-             ('완료 기준', '문서만으로 실행·테스트·배포가 가능한가?'),
-             ('갱신 책임', '문서가 낡지 않게 누가 관리할까?'),
-             ('검증 방법', '새 담당자가 직접 따라 해볼까?'),
-         ],
-         diagram='handover', diagram_title='새 담당자는 이 순서로 읽는다',
-         diagram_caption='막힌 곳은 그 자리에서 문서에 반영 — 다음 사람은 덜 막힌다',
-         ex_title='예시 제안안 · 위키 페이지 양식', lang='',
-         code='''# 운영 매뉴얼 · 월말 근태 마감
-담당: [운영 담당]        최종 확인: 2026-12-04
-관련 문서: docs/domain/attendance-rules.md
-
-## 절차
-1. ...
-2. ...
-
-## 자주 막히는 곳
-- ...''',
-         caption='내용은 예시 — 모든 페이지 상단 세 줄(담당자 · 확인일 · 관련 문서)이 핵심',
-         pros=['담당자가 바뀌어도 맥락이 남는다', '비개발자도 읽고 고칠 수 있다',
-               '온보딩 시간이 줄어든다', '장애 때 찾아볼 곳이 하나'],
-         cons=['Claude가 자동으로 읽지 않는다', '갱신하지 않으면 금방 낡는다',
-               '저장소 문서와 중복될 위험', '관리 담당이 없으면 방치된다'],
-         do=['위키 home에 문서 지도', '페이지마다 담당자·확인일',
-             '코드 규칙은 링크만', '새 담당자가 직접 검증'],
-         dont=['저장소 문서를 위키에 복붙', '담당자 없는 페이지',
-               '비밀번호·키를 위키에 적기', '“나중에 정리”로 미루기'],
-         ),
-    # ------------------------------------------------------------------ 06
-    dict(no='06', bg='matrix', title='타스크 분배', tag='누가, 무엇을, 언제까지',
-         history=[
-             '문서 · 설정 · 테스트 · 위키 · 암묵지 — 착수 전 준비가 여러 갈래다',
-             '담당이 없는 작업은 진행되지 않고, 리뷰가 없는 작업은 품질이 흔들린다',
-             '산출물이 정해지지 않으면 “끝났다”를 판단할 수 없다',
-             '깃랩 <b>이슈 + 마일스톤</b>으로 작업·담당·기한을 한곳에서 관리할 수 있다',
-         ],
-         concepts=[
-             ('담당 단위', '안건별로 담당 1명을 둘까?'),
-             ('리뷰', '담당과 다른 사람을 리뷰어로 붙일까?'),
-             ('산출물', '안건마다 무엇이 나오면 완료인가?'),
-             ('기한', '언제까지 끝내고, 중간 점검은 언제?'),
-             ('관리 도구', '깃랩 이슈·마일스톤으로 관리할까?'),
-             ('막힐 때', '결정이 필요하면 누구에게 올릴까?'),
-         ],
-         diagram='tasks', diagram_title='안건 → 담당 → 산출물 → 리뷰',
-         diagram_caption='예시 제안안: 안건별 담당 1명 + 리뷰 1명, 산출물은 MR로 제출',
-         ex_title='예시 제안안 · 깃랩 이슈 템플릿', lang='',
-         code='''## 작업 · 산출물
-퍼미션 세팅 → .claude/settings.json 초안 (MR)
-
-## 담당 / 리뷰 / 기한
-[이름] / [이름] / [YYYY-MM-DD]
-
-## 완료 기준
-- [ ] MR 승인
-- [ ] 관련 문서 갱신''',
-         caption='이슈 하나 = 안건 하나 · 마일스톤 하나 = 착수 전 준비',
-         pros=['누가 무엇을 하는지 한눈에', '리뷰로 품질 확보',
-               '진행 상황을 추적할 수 있다', '완료 기준이 분명하다'],
-         cons=['리뷰어 부담이 늘어난다', '작은 팀은 역할이 겹친다',
-               '이슈 관리 오버헤드', '한 곳이 늦으면 연쇄 지연'],
-         do=['산출물을 파일·MR로 정의', '담당과 리뷰는 다른 사람',
-             '기한과 중간 점검을 함께', '막히면 바로 공유'],
-         dont=['“다 같이” 담당', '산출물 없이 작업만 배정',
-               '리뷰 없이 머지', '기한 없는 이슈'],
-         ),
-    # ------------------------------------------------------------------ 07
-    dict(no='07', bg='warp', title='암묵지 질문 및 문서화', tag='위키에 어떻게 적을건지',
-         history=[
-             '공식 규정과 실제 처리가 다를 때, 그 차이는 대개 <b>사람 머릿속</b>에만 있다',
-             '반차 · 외근 · 유연근무 · 자정 넘는 근무 같은 <b>예외 규칙</b>이 대표적이다',
-             'Claude가 읽는 곳에 없는 암묵지는 루프에서 <b>없는 것과 같다</b>',
-             '그래서 수집(위키) → 검증 → 저장소 반영의 흐름이 필요하다',
-         ],
-         concepts=[
-             ('인터뷰 대상', '기존 개발·운영 담당, 인사팀 중 누구?'),
-             ('질문 분류', '규칙 예외 · 운영 노하우 · 히스토리 · 위험?'),
-             ('수집 방법', '인터뷰 · 문의 이력 · 기존 코드 분석?'),
-             ('위키 양식', 'TK-xxx 번호와 어떤 항목을 적을까?'),
-             ('검증', '적은 내용이 맞는지 누가 확인할까?'),
-             ('저장소 반영', '언제, 누가 docs와 테스트로 옮길까?'),
-         ],
-         diagram='tacit', diagram_title='머릿속 → 위키 → 저장소',
-         diagram_caption='코드에 영향을 주는 순간, 위키의 TK는 저장소의 ATT 규칙과 테스트가 된다',
-         ex_title='예시 제안안 · 위키 tacit-knowledge/TK-007', lang='',
-         code='''## [TK-007] 퇴근 기록 누락 처리
-
-- 상황: 퇴근 기록 없이 퇴근한 경우
-- 현재 처리: ...
-- 이유: ...
-- 출처: [인터뷰 대상 · 날짜]
-- 확인한 사람: [이름]
-- 상태: 수집됨 | 검증됨 | 옮김(ATT-0xx)
-- 관련 이슈: #[번호]''',
-         caption='빈칸은 인터뷰로 채운다 — 상태가 “옮김”이 되면 ATT 번호를 남긴다',
-         pros=['사람이 바뀌어도 규칙이 남는다', '규칙의 이유까지 기록된다',
-               'Claude가 예외를 알고 구현한다', '검증된 내용만 코드로 간다'],
-         cons=['인터뷰 시간이 든다', '기억이 틀릴 수 있다',
-               '상태 관리를 안 하면 쌓이기만 한다', '민감한 사례가 섞일 수 있다'],
-         do=['질문 목록을 미리 준비', '출처와 확인자를 꼭 적기',
-             '검증된 것만 저장소로', '실명·개인 사례는 빼고 규칙만'],
-         dont=['인터뷰 내용을 바로 코드로', '출처 없는 규칙',
-               '위키에만 두고 끝내기', '특정 직원 사례를 그대로 기록'],
-         ),
+    ('01', '상황과 원칙', '왜 바로 맡기지 않나'),
+    ('02', '먼저 조사할 것', '손대기 전 현황 파악'),
+    ('03', '하네스 · 루프', 'revfactory/harness · ralph-loop'),
+    ('04', '암묵지 · 문서', '위키는 참고서 · rules/는 규정집'),
+    ('05', '인수인계 · 위키', '깃랩에 무엇을 어떻게'),
+    ('06', '정할 것 · 역할 · 순서', '팀과 합의할 것'),
+    ('+', '추가 제안', '개선함(의견 폼) · 무중단 배포'),
 ]
 
 
 def ul(items, cls='bullets small', frag=False):
     fc = ' class="fragment"' if frag else ''
-    body = '\n'.join(f'            <li{fc}>{x}</li>' for x in items)
-    return f'<ul class="{cls}">\n{body}\n          </ul>'
+    return f'<ul class="{cls}">' + ''.join(f'<li{fc}>{x}</li>' for x in items) + '</ul>'
 
 
-def topic_slides(t):
-    part = '안건'
-    no, bg, title = t['no'], t['bg'], t['title']
-    lang = f' data-lang="{t["lang"]}"' if t.get('lang') else ''
-    concepts = '\n'.join(
-        f'''        <div class="concept"><h4>{esc(n)}</h4><p>{esc(d)}</p></div>''' for n, d in t['concepts'])
-    return f'''
-    <!-- ===================== {no}. {title} ===================== -->
-    <section class="slide" data-bg="{bg}">
-      <span class="watermark">{no}</span>
-      <p class="eyebrow">{part} {no} · 논의할 질문</p>
-      <h2>{title}, 어떻게 할까요?</h2>
-      <p class="tagline">{t["tag"]}</p>
-      <div class="concepts">
-{concepts}
-      </div>
-    </section>
-
-    <section class="slide dense" data-bg="{bg}">
-      <p class="eyebrow">{part} {no} · 제안 구조</p>
-      <h2>{t["diagram_title"]}</h2>
-      <div class="diagram" data-diagram="{t["diagram"]}"></div>
-      <p class="code-caption">{t["diagram_caption"]}</p>
-    </section>
-
-    <section class="slide" data-bg="{bg}">
-      <p class="eyebrow">{part} {no} · 예시 제안안</p>
-      <h2>{t["ex_title"]}</h2>
-      <pre class="code small"{lang}><code>{esc(t["code"])}</code></pre>
-      <p class="code-caption">{t["caption"]}</p>
-    </section>
-'''
+def cards(items):
+    return '<div class="concepts">' + ''.join(
+        f'<div class="concept"><h4>{esc(n)}</h4><p>{esc(d)}</p></div>' for n, d in items) + '</div>'
 
 
-def agenda_li(items):
-    return '\n'.join(
-        f'        <li><span class="num">{n}</span><span class="title">{t}</span><span class="desc">{d}</span></li>'
-        for n, t, d in items)
+def slide(body, bg, cls=''):
+    c = f'slide {cls}'.strip()
+    return f'\n    <section class="{c}" data-bg="{bg}">\n{body}\n    </section>\n'
 
 
-TREE = '''attendance-app/
-├─ CLAUDE.md                     # 매번 읽는 핵심 규칙
+def head(eyebrow, title, tag=''):
+    t = f'<p class="tagline">{tag}</p>' if tag else ''
+    return f'      <p class="eyebrow">{eyebrow}</p>\n      <h2>{title}</h2>{t}'
+
+
+def diagram(eyebrow, title, name, caption, bg):
+    return slide(f'{head(eyebrow, title)}\n      <div class="diagram" data-diagram="{name}"></div>\n      <p class="code-caption">{caption}</p>', bg, 'dense')
+
+
+def code(eyebrow, title, src, caption, bg, lang='shell'):
+    la = f' data-lang="{lang}"' if lang else ''
+    return slide(f'{head(eyebrow, title)}\n      <pre class="code small"{la}><code>{esc(src)}</code></pre>\n      <p class="code-caption">{caption}</p>', bg)
+
+
+def two(eyebrow, title, left, right, bg, lt='', rt=''):
+    return slide(f'''{head(eyebrow, title)}
+      <div class="two-col">
+        <div class="card pro"><h3>{lt}</h3>{left}</div>
+        <div class="card con"><h3>{rt}</h3>{right}</div>
+      </div>''', bg, 'dense')
+
+
+S = []
+
+# ---------------------------------------------------------------- 표지 · 목차
+S.append(slide('''      <div class="hero3d" data-hero3d></div>
+      <p class="eyebrow">AX 세팅 제안 · 2026.12</p>
+      <h1>레거시 근태앱,<br><span class="gradient-text">Claude로 개선하기</span></h1>
+      <p class="lead">하네스 · 루프 · 문서 · 인수인계 세팅안</p>''', 'neural', 'center'))
+
+S.append(slide(f'''      <p class="eyebrow">Agenda</p>
+      <h2>오늘 이야기할 것</h2>
+      <ol class="agenda compact">
+{''.join(f'        <li><span class="num">{n}</span><span class="title">{t}</span><span class="desc">{d}</span></li>' for n, t, d in AGENDA)}
+      </ol>''', 'aurora', 'dense'))
+
+# ---------------------------------------------------------------- 01 상황과 원칙
+S.append(slide(f'''      <span class="watermark">01</span>
+{head('01 · 상황', '지금 우리 상황', '이번 한 번으로 끝날 문제가 아니다')}
+      {ul([
+          '오래 쌓인 <b>레거시 코드</b>로 된 근태 서비스가 있다',
+          '처리해야 할 <b>오류와 개선 요청</b>이 쌓여 있다',
+          '다른 프로젝트에서도 <b>같은 고민</b>이 반복된다',
+          'Claude에게 바로 맡기면 <b>맥락을 놓친 부작용</b>을 추적하기 어렵다',
+      ], 'bullets mid', True)}''', 'flow'))
+
+S.append(slide('''      <p class="eyebrow">01 · 원칙</p>
+      <h1><span class="gradient-text">맥락 먼저<br>동작 고정 · 작게</span></h1>
+      <p class="lead">Claude에게 바로 맡기지 않는다</p>''', 'pulse', 'center'))
+
+S.append(slide(f'''{head('01 · 방향', '갈아엎지 않고, 한 부분씩 바꾼다', '점진적 교체 (스트랭글러 피그 패턴)')}
+      {cards([
+          ('완전히 새로 만들기', '깨끗하지만, 코드에만 남아 있던 규칙이 같이 사라진다'),
+          ('기존 코드에 계속 덧대기', '빠르지만, 레거시가 더 복잡해지고 부작용을 추적하기 어렵다'),
+          ('✓ 점진적 교체', '서비스를 살린 채 바꿀 기능만 새로 만들어 옮긴다 · 문제가 생기면 그 기능만 되돌린다'),
+      ])}''', 'flow'))
+
+S.append(slide(f'''{head('01 · 단계', 'Claude에게 맡기는 범위를 넓혀간다', '단계마다 팀이 결과를 보고 다음으로 넘어간다')}
+      {ul([
+          '<b>① 읽기만</b> — 코드 분석, 규칙 목록 뽑기 (수정 권한 없음)',
+          '<b>② 테스트만</b> — 지금 동작을 그대로 고정하는 특성 테스트',
+          '<b>③ 작은 수정</b> — 테스트 보호 아래에서 요청 로직 수정',
+          '<b>④ 옆에 붙이기</b> — 새 기능 · 교체 부분을 따로 만들고 옮긴다',
+      ], 'bullets mid', True)}''', 'flow'))
+
+# ---------------------------------------------------------------- 02 조사
+S.append(slide(f'''      <span class="watermark">02</span>
+{head('02 · 조사', '손대기 전에 알아야 할 것', 'Claude의 첫 일은 수정이 아니라 읽기 전용 분석')}
+      {cards([
+          ('코드 현황', '언어 · 규모 · 테스트 유무, 근태 계산 로직의 위치'),
+          ('운영 현황', '서버 · 배포 방식, 장애와 문의 이력'),
+          ('연동', '급여 · 인사 · 출입 통제 · 사내 로그인과 연결되는 지점'),
+          ('요청 목록', '오류 · 개선 요청과 그 영향 (급여 · 법 관련인가)'),
+          ('사람', '기존 코드를 아는 사람, 규칙을 확정해줄 담당자'),
+          ('제약', 'Claude 사용 승인 범위, 개인정보 기준, GitLab 요금제'),
+      ])}''', 'grid'))
+
+# ---------------------------------------------------------------- 03 하네스 · 루프
+S.append(slide('''      <span class="watermark">03</span>
+      <p class="eyebrow">03 · 하네스</p>
+      <h2>Claude 한 명이 아니라, 역할이 나뉜 팀에게 맡긴다</h2>
+      <table class="dtable plain">
+        <thead><tr><th>역할</th><th>회사로 치면</th><th>하는 일</th></tr></thead>
+        <tbody>
+          <tr><td>레거시 분석가</td><td>기존 시스템을 아는 선배</td><td>고치기 전에 영향 범위 · 관련 규칙 확인 (읽기만)</td></tr>
+          <tr><td>구현자</td><td>개발자</td><td>테스트를 먼저 쓰고 코드를 고친다</td></tr>
+          <tr><td>QA 검증자</td><td>QA 담당</td><td>규칙과 맞는지, 다른 곳을 망가뜨리지 않았는지</td></tr>
+          <tr><td>오케스트레이터</td><td>팀장의 업무 순서표</td><td>누가 언제 일할지 정해둔 문서</td></tr>
+        </tbody>
+      </table>
+      <p class="code-caption">revfactory/harness는 “하네스 구성해줘” 한 문장으로 이 팀을 만들어주는 도구다</p>''', 'neural', 'dense'))
+
+S.append(code('03 · 하네스', '하네스를 실행하면 생기는 파일', '''프로젝트/
 ├─ .claude/
-│  ├─ settings.json              # 플러그인 · 퍼미션 (팀 공유)
-│  ├─ skills/  agents/           # 반복 절차 · 규칙 대조 검사
-│  └─ loop-prompts/implement-issue.md   # 루프 지시문
-├─ docs/
-│  ├─ domain/attendance-rules.md # 근태 규칙 정본 (ATT-xxx)
-│  ├─ conventions.md  testing.md  harness.md
-│  └─ decisions/                 # 결정 기록
-├─ tests/attendance/rules/       # 루프의 정답지
-├─ scripts/verify.sh             # 루프 완료 판정
-└─ .gitlab-ci.yml                # CI에서 같은 검사'''
+│  ├─ agents/                       # 누가: 에이전트 정의
+│  │  ├─ legacy-analyst.md          #   레거시 분석가 (읽기 전용)
+│  │  ├─ implementer.md             #   구현자
+│  │  └─ qa.md                      #   QA 검증자
+│  └─ skills/                       # 어떻게: 스킬 + 오케스트레이터 1개
+│     ├─ improve-request/SKILL.md   #   개선 요청 처리 순서
+│     └─ add-rule/SKILL.md          #   규칙 추가 절차
+└─ CLAUDE.md                        # 최소 포인터: 호출 조건 + 변경 이력''',
+    '“하네스 구성해줘” 한 문장으로 생성 · 써본 뒤 /harness:evolve로 피드백을 반영한다', 'neural'))
+
+S.append(diagram('03 · 하네스 팀', '분석하고, 고치고, 검사한다 — 막히면 묻는다', 'team',
+    'QA가 돌려보내면 다시 고친다(최대 2~3번) · 규칙이 없으면 지어내지 않고 업무 담당자에게 묻는다', 'neural'))
+
+S.append(slide(f'''{head('03 · 루프', '루프 = 검사를 통과할 때까지 다시 시키는 장치', 'ralph-loop')}
+      {ul([
+          'Claude는 일을 마쳤다고 <b>스스로 판단</b>하면 멈추려 한다',
+          '루프가 그 순간을 붙잡고 <b>검사(verify.sh)</b> 통과 여부를 본다',
+          '통과하지 못하면 <b>같은 지시를 처음부터 다시</b> 준다 — 고친 내용은 파일로 남아 있다',
+          '최대 횟수를 넘거나 막히면 <b>사람에게</b> 넘긴다',
+      ], 'bullets mid', True)}''', 'orbit'))
+
+S.append(diagram('03 · 루프', '실제로는 두 겹으로 돈다', 'twoloop',
+    '안쪽: Claude Code가 생각 → 실행 → 확인을 반복 · 바깥: ralph-loop가 Stop 훅으로 같은 지시를 다시 준다', 'orbit'))
+
+S.append(code('03 · 루프 세팅', '루프에 줄 지시문 예시', '''# .claude/loop-prompts/implement-issue.md
+목표: 이슈 #[번호] — [요청 요약]
+관련 규칙: rules/[파일] (ATT-xxx)
+
+- 테스트를 먼저 쓰고, scripts/verify.sh가 통과해야 완료
+- 근거 없는 규칙은 추측하지 말고 BLOCKED.md에 질문을 적는다
+- 끝났거나 막혔으면 <promise>DONE</promise> 출력
+  (BLOCKED.md가 남아 있으면 파이프라인이 사람에게 넘긴다)
+
+# 실행 예시
+/ralph-loop "$(cat .claude/loop-prompts/implement-issue.md)" \\
+  --max-iterations 10 --completion-promise "DONE"''',
+    '명령 형식은 설치한 ralph-loop 버전의 안내로 확인 · 최대 반복 횟수는 꼭 지정한다', 'orbit', lang=''))
+
+
+# ---------------------------------------------------------------- 04 문서 · 암묵지
+S.append(slide(f'''      <span class="watermark">04</span>
+{head('04 · 암묵지', '코드에 없는 규칙이 있다', '암묵지 = 사람 머릿속에만 있는 규칙')}
+      {ul([
+          '코드에는 <b>if (hour &gt;= 22)</b> 한 줄만 있다',
+          '그런데 밤 11시 출근 → 새벽 3시 퇴근은 <b>어느 날 근무</b>로 칠까?',
+          '이 답은 코드에도 문서에도 없고 <b>인사 담당자 머릿속</b>에만 있다',
+          'Claude가 모른 채 고치면 그럴듯하게 바꾸고 <b>급여 계산이 틀어진다</b>',
+      ], 'bullets mid', True)}''', 'warp'))
+
+S.append(slide(f'''{head('04 · 암묵지', '머릿속 규칙을 문서로 옮기는 4단계', '진행자 1명이 목록 · 인터뷰 · rules/ 반영을 맡는다')}
+      {ul([
+          '<b>① 물어볼 목록</b> — Claude가 코드를 읽고 “이유를 모르는 규칙”을 뽑아 위키에 올린다',
+          '<b>② 담당자에게 묻기</b> — 인사 · 운영 · 기존 개발자와 30~60분, 답은 위키에 적는다',
+          '<b>③ 확실한 것만 rules/로</b> — 조건 · 결과 · 누가 언제 확인했는지 한 줄로',
+          '<b>④ 계속 채우기</b> — 작업 중 규칙이 없으면 Claude가 멈추고 질문 → 다시 ①로',
+      ], 'bullets mid', True)}''', 'warp'))
+
+S.append(slide('''      <p class="eyebrow">04 · 위키와 rules/</p>
+      <h2>위키는 참고서, rules/는 규정집</h2>
+      <table class="dtable plain">
+        <thead><tr><th>구분</th><th>깃랩 위키</th><th>저장소 rules/</th></tr></thead>
+        <tbody>
+          <tr><td>담는 것</td><td>확인 중인 질문 · 인터뷰 메모 · 운영 매뉴얼</td><td>확정된 규칙</td></tr>
+          <tr><td>누가 고치나</td><td>누구나 바로</td><td>MR과 리뷰를 거쳐서</td></tr>
+          <tr><td>Claude는</td><td>맥락 파악용으로 읽는다</td><td>작업 근거로 따른다</td></tr>
+          <tr><td>예시</td><td>“자정 넘는 근무는 어느 날로?” 인사팀 질문 중</td><td>자정 넘긴 근무는 출근한 날로 집계 · 인사팀 확인 12/05</td></tr>
+        </tbody>
+      </table>
+      <p class="code-caption">예시 규칙은 설명용 — 실제 규칙은 인터뷰로 확인한다</p>''', 'aurora', 'dense'))
+
+S.append(code('04 · rules/', '확실한 규칙은 rules/에, 목차로 찾는다', '''rules/
+├─ README.md          # 목차: 파일 이름 + 한 줄 설명
+├─ work-hours.md      # 근무시간 · 주 52시간
+├─ night-holiday.md   # 야간 · 휴일 근무
+├─ leave.md           # 연차 · 반차
+├─ outside-work.md    # 외근 · 출장
+├─ correction.md      # 기록 누락 · 수정
+└─ payroll-link.md    # 급여 연동
+
+# 규칙 한 줄 형식
+| ATT-012 | 22시~06시 근무 | 야간근무로 집계 | 근거: [인사팀 · 날짜] | test_ATT_012_* |''',
+    'Claude는 목차를 보고 필요한 파일만 연다 — 문서가 아주 많아지기 전까지 RAG는 필요 없다', 'aurora'))
+
+S.append(code('04 · 위키 읽기', 'Claude도 위키를 읽는다 — 단, 참고서로만', '''# 작업 폴더
+attendance-app/          # 저장소 (rules/ 포함)
+attendance-app.wiki/     # 위키를 git으로 받아둔 것: git clone <프로젝트 주소>.wiki.git
+
+# CLAUDE.md — 문서 사용 원칙
+- 규칙의 근거는 rules/ 만 사용한다
+- 위키(../attendance-app.wiki)는 맥락 파악용 참고 자료다
+- 위키에만 있는 내용으로 코드를 바꾸지 않는다
+- 위키에서 규칙처럼 보이는 내용은 확인 질문으로 BLOCKED.md에 남긴다''',
+    '위키는 누구나 고치고 확인 안 된 내용이 섞인다 → 근거로 쓰면 검증 안 된 규칙이 코드에 들어간다', 'aurora', lang=''))
+
+S.append(slide(f'''{head('04 · 암묵지', '누구에게 무엇을 묻나', '코드로 질문 목록을 먼저 만들고, 인터뷰는 확인 위주로')}
+      {cards([
+          ('기존 앱 개발자', '코드 속 숨은 규칙 — “이 조건문은 왜?” 코드 화면을 같이 보며'),
+          ('운영 담당', '손으로 고치는 데이터 — 실제 작업을 옆에서 관찰'),
+          ('인사 근태 담당', '규정과 실제 처리의 차이 — 규정 문서 + 인터뷰'),
+          ('팀장 (승인권자)', '승인할 때 보는 것, 자주 생기는 이견'),
+          ('급여 담당', '급여로 넘어가는 값과 마감일'),
+          ('일반 직원', '앱 대신 따로 하는 우회 방법 — 설문 · 문의 이력'),
+      ])}''', 'warp'))
+
+S.append(slide('''      <p class="eyebrow">04 · 정리</p>
+      <h2>누가 쓰고, Claude는 언제 읽나</h2>
+      <table class="dtable">
+        <thead><tr><th>문서</th><th>정본 담당</th><th>Claude가 읽는 때</th></tr></thead>
+        <tbody>
+          <tr><td>CLAUDE.md</td><td>하네스 관리자</td><td>매 세션 자동 (짧게)</td></tr>
+          <tr><td>rules/README.md</td><td>하네스 관리자</td><td>규칙이 필요할 때 목차로</td></tr>
+          <tr><td>rules/*.md</td><td>업무 담당 확정 · 진행자 기록</td><td>해당 작업 시 그 파일만 (근거)</td></tr>
+          <tr><td>.claude/agents · skills</td><td>하네스 관리자</td><td>호출될 때</td></tr>
+          <tr><td>docs/decisions/</td><td>결정한 사람</td><td>맥락이 필요할 때</td></tr>
+          <tr><td>깃랩 위키</td><td>각 페이지 담당자</td><td class="dim">참고로만 (근거로 쓰지 않음)</td></tr>
+        </tbody>
+      </table>''', 'aurora', 'dense'))
+
+# ---------------------------------------------------------------- 05 인수인계 · 위키
+S.append(slide('''      <span class="watermark">05</span>
+      <p class="eyebrow">05 · 인수인계</p>
+      <h2>인수인계 = 내가 없어도 이어받게 만드는 것</h2>
+      <p class="tagline">AI로 만들면 “코드는 있는데 의도를 아는 사람이 없는” 상태가 되기 쉽다</p>
+      <table class="dtable plain">
+        <thead><tr><th>넘길 것</th><th>어디에</th><th>예시</th></tr></thead>
+        <tbody>
+          <tr><td>실행 · 배포 방법</td><td>README</td><td>로컬 실행 명령, 배포 순서</td></tr>
+          <tr><td>근태 규칙</td><td>rules/</td><td>야간 · 연차 · 52시간 규칙</td></tr>
+          <tr><td>왜 이렇게 했나</td><td>결정 기록 · MR</td><td>야간 기준을 22시로 둔 이유</td></tr>
+          <tr><td>하네스 · 루프 설정</td><td>CLAUDE.md · .claude/</td><td>에이전트 · 퍼미션 · 루프 지시문</td></tr>
+          <tr><td>운영 노하우 · 장애 대응</td><td>위키</td><td>월말 마감 순서, 롤백 방법</td></tr>
+          <tr><td>누구에게 묻나</td><td>위키 contacts</td><td>규칙 · 연동 시스템 담당자</td></tr>
+        </tbody>
+      </table>''', 'neural', 'dense'))
+
+S.append(diagram('05 · 어디에 적나', '저장소와 위키는 질문 하나로 나눈다', 'docs',
+    '“바뀌면 코드나 테스트도 바뀌어야 하나?” — 예: 저장소 · 아니오: 깃랩 위키 · Claude는 위키를 참고로만 읽는다', 'grid'))
+
+S.append(code('05 · 깃랩 위키', '위키 목차와 페이지 양식', '''wiki/
+├─ home                 # 문서 지도: 무엇이 위키에, 무엇이 저장소에
+├─ onboarding           # 새 담당자 시작 가이드
+├─ operations/          # 운영 · 배포 · 수동 수정 절차
+├─ incidents/           # 장애 대응 · 롤백
+├─ tacit-knowledge/     # 암묵지 TK-xxx (수집 → 검증 → 옮김)
+├─ faq · contacts       # 자주 오는 문의 · 담당자
+└─ meetings/            # 회의록
+
+# 모든 페이지 상단
+담당: [이름]   최종 확인: [날짜]   관련: rules/[파일]''',
+    '코드 규칙은 위키에 다시 쓰지 않고 링크만 — 같은 내용은 한 곳에만', 'grid'))
+
+S.append(diagram('05 · 인수인계', '새 담당자는 이 순서로 읽는다', 'handover',
+    '완료 기준: 문서만 보고 로컬 실행 · 테스트 · 배포까지 할 수 있으면 끝', 'neural'))
+
+S.append(slide(f'''{head('05 · 인수인계 진행', '인수인계 날, 이렇게 진행한다', '설명을 듣는 게 아니라 직접 해보는 것')}
+      {ul([
+          '<b>① 순서대로 읽기</b> — 위키 home → README → CLAUDE.md → rules/',
+          '<b>② 직접 해보기</b> — 로컬 실행 → 테스트 → 스테이징 배포까지 새 담당자가',
+          '<b>③ 막힌 곳은 바로 고치기</b> — 그 자리에서 위키 · 문서 수정',
+          '<b>④ 루프 한 번 돌려보기</b> — 작은 이슈 하나를 하네스 · 루프로 끝까지',
+          '<b>⑤ 체크리스트 완료</b> — 전부 혼자 해냈으면 인수인계 끝',
+      ], 'bullets mid', True)}''', 'neural'))
+
+S.append(two('05 · 인수인계 규칙', '문서가 낡지 않게 하는 규칙',
+    ul(['새 담당자가 직접 따라 해보며 검증', '막힌 곳은 그 자리에서 문서에 반영',
+        'MR · 결정 기록으로 “왜”를 확인', '하네스 회고 결과를 함께 공유'], 'bullets small check'),
+    ul(['규칙이 바뀌는 MR은 rules/ · 테스트까지 수정', '위키 페이지마다 담당자 · 확인일',
+        'CLAUDE.md 변경은 하네스 관리자 승인', '분기마다 낡은 문서 점검'], 'bullets small check'),
+    'neural', '인수인계할 때', '평소에'))
+
+# ---------------------------------------------------------------- 06 정할 것 · 역할 · 순서
+S.append(slide(f'''      <span class="watermark">06</span>
+{head('06 · 정할 것', '팀과 미리 정할 것', '질문 → 제안')}
+      {cards([
+          ('방향', '갈아엎을까, 한 부분씩 바꿀까? → 제안: 한 부분씩'),
+          ('범위', '이번에 처리할 요청과 순서는? → 제안: 위험 낮은 것부터'),
+          ('안전장치', '어디부터 지금 동작을 테스트로 고정할까? → 제안: 계산 로직'),
+          ('루프', '최대 몇 번? 막히면 누구에게? → 제안: 10번 · 업무 담당'),
+          ('규칙 문서', '규칙은 누가 확정하고 누가 rules/에 적나?'),
+          ('승인', '업무 승인과 코드 승인은 각각 누가 하나?'),
+      ])}''', 'grid'))
+
+S.append(slide('''      <p class="eyebrow">06 · 역할</p>
+      <h2>누가 무엇을 맡을까</h2>
+      <p class="tagline">한 사람이 여러 역할을 맡아도 된다 · 단, 고치는 쪽과 승인하는 쪽은 다른 사람</p>
+      <table class="dtable plain">
+        <thead><tr><th>역할</th><th>쉽게 말하면</th><th>하는 일</th><th>담당</th></tr></thead>
+        <tbody>
+          <tr><td>결정권자</td><td>최종 결정하는 사람</td><td>범위 · 우선순위 확정, 규칙이 부딪히면 결정</td><td class="dim">[이름]</td></tr>
+          <tr><td>하네스 관리자</td><td>Claude 세팅 담당</td><td>하네스 · 루프 · 권한 · CLAUDE.md 관리</td><td class="dim">[이름]</td></tr>
+          <tr><td>레거시 담당</td><td>기존 코드를 아는 사람</td><td>기존 코드 설명, 지금 동작 테스트 고정 지원</td><td class="dim">[이름]</td></tr>
+          <tr><td>업무 담당</td><td>인사 · 근태 담당자</td><td>규칙 확정, 질문에 답변, 업무 승인</td><td class="dim">[이름]</td></tr>
+          <tr><td>암묵지 진행자</td><td>인터뷰 진행자</td><td>질문 목록 · 인터뷰 · rules/ 반영</td><td class="dim">[이름]</td></tr>
+          <tr><td>개발 리뷰어</td><td>코드 검사관</td><td>Claude가 만든 코드 리뷰 · 최종 승인</td><td class="dim">[이름]</td></tr>
+          <tr><td>인프라</td><td>서버 담당</td><td>실행 환경 · CI · 배포</td><td class="dim">[이름]</td></tr>
+        </tbody>
+      </table>''', 'grid', 'dense'))
+
+S.append(diagram('06 · 진행 순서', '이 순서로 시작한다', 'roadmap',
+    '단계마다 팀이 결과를 보고 다음으로 — 다음 프로젝트에도 같은 순서를 쓴다 (AX 플레이북)', 'pulse'))
+
+S.append(slide(f'''{head('06 · 진행 순서', '단계별로 하는 일', '단계마다 팀이 결과를 보고 다음으로 넘어간다')}
+      {ul([
+          '<b>① 현황 조사</b> — Claude가 코드를 읽기만 하고 현황을 정리한다',
+          '<b>② 암묵지 수집</b> — 담당자 인터뷰로 rules/를 채운다',
+          '<b>③ 동작 고정</b> — 고칠 부분의 지금 결과를 테스트로 저장한다',
+          '<b>④ 하네스 세팅</b> — Claude 팀 · 루프 · 권한을 설정한다',
+          '<b>⑤ 시험 운영</b> — 위험 낮은 요청 1건을 끝까지 처리해본다',
+          '<b>⑥ 넓히기 · 돌아보기</b> — 처리할 요청을 늘리고, 써보며 불편했던 점을 하네스에 반영한다',
+      ], 'bullets mid', True)}''', 'pulse'))
+
+S.append(slide(f'''      <span class="watermark">+</span>
+{head('추가 제안 · 개선함', '나중에: 직원 의견을 받아 자동으로 개선까지', '기본 세팅이 자리 잡은 다음 단계')}
+      {ul([
+          '직원이 앱의 <b>개선함</b>에 의견을 남긴다',
+          'AI가 먼저 분류하고, 자동으로 고쳐도 되는 요청인지 판단한다',
+          '<b>업무 담당자 승인</b> → 하네스 팀이 구현 · 검사 → <b>개발자 승인</b>',
+          '서비스를 끊지 않고 배포한다 (블루그린)',
+      ], 'bullets mid', True)}''', 'flow'))
+
+S.append(diagram('추가 제안 · 개선함', '의견 하나가 배포되기까지', 'pipeline',
+    'AI는 분류 · 구현 · 검사를 맡고, 승인은 사람이 두 번(분홍) 한다 · 스택은 예시', 'flow'))
+
+S.append(diagram('추가 제안 · 무중단 배포', '블루그린으로 끊김 없이 바꾼다', 'bluegreen',
+    '새 버전을 옆에 띄워 확인한 뒤 전환 · 문제가 생기면 바로 되돌린다 · 출퇴근 시간에는 배포 금지', 'orbit'))
+
+S.append(slide('''      <p class="eyebrow">Next</p>
+      <h1><span class="gradient-text">함께 정해요</span></h1>
+      <p class="lead">다음 할 일 — 현황 조사 · 역할 지정 · 인터뷰 일정</p>''', 'pulse', 'center'))
 
 HEAD = '''<!doctype html>
 <html lang="ko">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>근태앱, 어떻게 할까요?</title>
+  <title>레거시 근태앱, Claude로 개선하기</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" />
   <link rel="stylesheet" href="css/style.css" />
@@ -375,7 +380,7 @@ FOOT = '''
   </main>
 
   <div class="hud">
-    <span class="hud-title">팀 토론 · 근태앱 문서와 운영 방식</span>
+    <span class="hud-title">AX 세팅 제안 · 레거시 근태앱</span>
     <span class="counter" id="counter"></span>
   </div>
   <div class="progress"><span id="progress"></span></div>
@@ -391,74 +396,7 @@ FOOT = '''
 </html>
 '''
 
-INTRO = f'''
-    <!-- 표지 -->
-    <section class="slide center" data-bg="neural">
-      <div class="hero3d" data-hero3d></div>
-      <p class="eyebrow">Team Meeting · 2026.12.04</p>
-      <h1>근태앱, <span class="gradient-text">어떻게 할까요?</span></h1>
-      <p class="lead">클로드 공식 하네스 플러그인 · 루프 플러그인 기준</p>
-    </section>
-
-    <!-- 목차 -->
-    <section class="slide dense" data-bg="aurora">
-      <p class="eyebrow">Agenda</p>
-      <h2>오늘 논의할 것</h2>
-      <ol class="agenda compact">
-{agenda_li(AGENDA)}
-      </ol>
-    </section>
-
-    <!-- 전체 그림 -->
-    <section class="slide dense" data-bg="aurora">
-      <p class="eyebrow">Big Picture</p>
-      <h2>하네스 · 루프는 이렇게 돈다</h2>
-      <div class="diagram" data-diagram="overview"></div>
-      <p class="code-caption">위키는 사람이 읽고, Claude는 저장소만 읽는다 — 검증을 통과해야 MR로 간다</p>
-    </section>
-
-    <!-- 파일 트리 -->
-    <section class="slide" data-bg="aurora">
-      <p class="eyebrow">Big Picture · 예시</p>
-      <h2>하네스 · 루프 파일 트리</h2>
-      <pre class="code small" data-lang="shell"><code>{esc(TREE)}</code></pre>
-      <p class="code-caption">플러그인 이름과 실제 구조는 공식 마켓플레이스에서 확인 후 맞춘다</p>
-    </section>
-'''
-
-OUTRO = '''
-
-    <!-- 추가 제안: 운영 파이프라인 -->
-    <section class="slide dense" data-bg="flow">
-      <p class="eyebrow">추가 제안 · 운영 파이프라인</p>
-      <h2>의견 하나가 배포되기까지</h2>
-      <div class="diagram" data-diagram="pipeline"></div>
-      <p class="code-caption">스택은 예시 — AI는 검토 · 구현 · 리뷰를 맡고, 승인은 사람이 두 번(분홍) 한다</p>
-    </section>
-
-    <section class="slide dense" data-bg="orbit">
-      <p class="eyebrow">추가 제안 · 무중단 배포</p>
-      <h2>블루그린으로 끊김 없이 바꾼다</h2>
-      <div class="diagram" data-diagram="bluegreen"></div>
-      <p class="code-caption">출퇴근 피크 시간에는 배포 금지 · DB는 확장 → 이전 → 정리 순서로 바꾼다</p>
-    </section>
-    <!-- 정리 -->
-    <section class="slide dense" data-bg="pulse">
-      <p class="eyebrow">Summary</p>
-      <h2>일곱 가지가 정해지면 착수한다</h2>
-      <div class="diagram" data-diagram="summary"></div>
-      <p class="code-caption">오늘 정한 것은 안건별 깃랩 이슈로 옮기고, 담당과 기한을 붙인다</p>
-    </section>
-
-    <!-- 마무리 -->
-    <section class="slide center" data-bg="pulse">
-      <p class="eyebrow">Discussion</p>
-      <h1><span class="gradient-text">함께 정해요</span></h1>
-      <p class="lead">결정 · 남은 질문 · 담당과 기한</p>
-    </section>
-'''
-
 if __name__ == '__main__':
-    body = INTRO + ''.join(topic_slides(t) for t in TOPICS) + OUTRO
+    body = ''.join(S)
     (ROOT / 'index.html').write_text(HEAD + body + FOOT, encoding='utf-8')
     print('slides:', body.count('<section'))
