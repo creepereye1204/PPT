@@ -2,6 +2,7 @@
  * 웹캠 손 제스처로 슬라이드 제어 (MediaPipe Gesture Recognizer)
  *  G 키            : 켜기 / 끄기 (처음 켤 때 모델 다운로드 + 카메라 권한 요청)
  *  손 왼쪽으로 휘두르기 : 다음 장 (문장은 자동으로 차례차례) · 오른쪽 : 이전 장
+ *  👌 OK 사인        : 다음 장 (가장 확실하게 인식됨)
  *  👍 잠깐 유지       : 한 줄 앞으로  · 👎 잠깐 유지 : 한 줄 뒤로
  *  ☝ 검지 세우기      : 손가락이 커서(조준경)를 움직이는 포인터 모드
  * 영상은 브라우저 안에서만 처리되고 어디로도 전송되지 않는다.
@@ -18,6 +19,8 @@
   const SWIPE_DIST = 0.14;    // 화면 너비 대비 이동 거리 (작게 휘둘러도 인식)
   const SWIPE_WINDOW = 500;   // 이 시간 안에 이동해야 스와이프 (ms, 천천히 휘둘러도 인식)
   const HOLD = 300;           // 👍/👎 유지 시간 (ms)
+  const GAP = 300;            // 손이 잠깐 안 잡히거나 동작 판정이 잠깐 튀어도 이어서 본다 (ms)
+  const OK_HOLD = 150;        // 👌 유지 시간 (ms)
 
   const LINKS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
     [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
@@ -29,7 +32,8 @@
   let panel, video, canvas, ctx, statusEl, toastEl, toastTimer, fillEl, edges, guide;
   let recognizer = null, stream = null, on = false, loading = false, raf = 0, lastVT = -1;
   let cooldownUntil = 0, lastDir = '', lastFire = 0;
-  let hold = { name: '', since: 0 };
+  let hold = { name: '', since: 0, last: 0 };
+  let lastSeen = 0, okSince = 0, okLast = 0, okArmed = true, fps = 0, lastFrameT = 0;
   const hist = [];
   const ptr = { x: innerWidth / 2, y: innerHeight / 2, el: null };
 
@@ -42,6 +46,7 @@
       <div class="gp-view"><video playsinline muted></video><canvas></canvas><div class="gp-toast"></div></div>
       <div class="gp-meter" title="휘두르기 진행도"><span class="gp-fill"></span><i class="l">◀ 다음</i><i class="r">이전 ▶</i></div>
       <ul class="gp-guide">
+        <li data-g="ok"><em>👌</em>OK 사인<b>다음 장</b><s></s></li>
         <li data-g="next-swipe"><em>✋</em>왼쪽으로 휘두르기<b>다음 장</b></li>
         <li data-g="prev-swipe"><em>✋</em>오른쪽으로 휘두르기<b>이전 장</b></li>
         <li data-g="Thumb_Up"><em>👍</em>잠깐 유지<b>한 줄 ▶</b><s></s></li>
@@ -91,6 +96,8 @@
         const files = await FilesetResolver.forVisionTasks(`${CDN}/wasm`);
         const opts = (delegate) => ({
           baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: 'VIDEO', numHands: 1,
+          // 기본값 0.5보다 낮춰서 멀리 있거나 빠르게 움직이는 손도 놓치지 않게
+          minHandDetectionConfidence: 0.3, minHandPresenceConfidence: 0.3, minTrackingConfidence: 0.3,
         });
         try { recognizer = await GestureRecognizer.createFromOptions(files, opts('GPU')); }
         catch { recognizer = await GestureRecognizer.createFromOptions(files, opts('CPU')); }
@@ -127,12 +134,14 @@
     }
   }
 
+  let frameNow = 0; // 지금 처리 중인 프레임 시각
   function fire(dir, text, step = false) {
-    const now = performance.now();
+    const now = frameNow;
     cooldownUntil = now + COOLDOWN;
     lastDir = dir; lastFire = now;
     hist.length = 0;
-    hold = { name: '', since: 0 };
+    hold = { name: '', since: 0, last: 0 };
+    okSince = 0;
     const D = window.Deck;
     if (step) dir === 'next' ? D.next() : D.prev();       // 👍/👎: 한 줄씩
     else dir === 'next' ? D.nextSlide() : D.prevSlide(); // 휘두르기: 장 단위
@@ -182,9 +191,36 @@
       const active = !!st && (st.name === k || (k === 'next-swipe' && sw < -0.3) || (k === 'prev-swipe' && sw > 0.3));
       li.classList.toggle('active', active);
       const bar = li.querySelector('s');
-      if (bar) bar.style.width = st && st.name === k ? `${Math.round(st.hold * 100)}%` : '0';
+      const hp = !st ? 0 : k === 'ok' ? st.ok : st.name === k ? st.hold : 0;
+      if (bar) bar.style.width = `${Math.round(hp * 100)}%`;
+      if (k === 'ok' && st && st.ok > 0) li.classList.add('active');
     }
     panel.classList.toggle('cool', !!st && st.cool);
+  }
+
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+  /* 👌: 엄지·검지 끝이 붙고 나머지 세 손가락은 펴짐. 손 크기 대비 비율로 봐서 거리와 상관없이 동작 */
+  function okRatio(lm) {
+    const size = dist(lm[0], lm[9]) || 1e-6;
+    const extended = [[12, 10], [16, 14], [20, 18]].filter(([t, j]) => dist(lm[t], lm[0]) > dist(lm[j], lm[0]) * 1.05).length;
+    return { pinch: dist(lm[4], lm[8]) / size, extended };
+  }
+
+  /* 최근 기록에서 가장 멀리 갔던 지점 기준으로 이동량을 잰다 (되돌아오며 시작한 휘두르기도 잡힘) */
+  function swipeDx(x) {
+    if (hist.length < 2) return 0;
+    let mn = Infinity, mx = -Infinity;
+    for (const h of hist) { mn = Math.min(mn, h.x); mx = Math.max(mx, h.x); }
+    const left = x - mx, right = x - mn; // left < 0, right > 0
+    return -left > right ? left : right;
+  }
+
+  function trySwipe(dx, now, scale = 1) {
+    const dir = dx < -SWIPE_DIST * scale ? 'next' : dx > SWIPE_DIST * scale ? 'prev' : '';
+    const reversed = dir && lastDir && dir !== lastDir && now - lastFire < REVERSE_BLOCK;
+    if (dir && !reversed) { ui(null); fire(dir, dir === 'next' ? '◀ 다음 장' : '이전 장 ▶'); return true; }
+    return false;
   }
 
   function loop() {
@@ -193,42 +229,70 @@
     if (video.readyState < 2 || video.currentTime === lastVT) return;
     lastVT = video.currentTime;
     const now = performance.now();
-    const r = recognizer.recognizeForVideo(video, now);
+    if (lastFrameT) fps += (1000 / Math.max(1, now - lastFrameT) - fps) * 0.1;
+    lastFrameT = now;
+    process(recognizer.recognizeForVideo(video, now), now);
+  }
+
+  /* 인식 결과 한 프레임 처리 (테스트에서 가짜 결과를 넣을 수 있게 분리) */
+  function process(r, now) {
+    frameNow = now;
+    const fpsTxt = ` · ${Math.round(fps)}fps${fps && fps < 12 ? ' (느림)' : ''}`;
     const lm = r.landmarks && r.landmarks[0];
     draw(lm);
-    if (!lm) { hist.length = 0; hold = { name: '', since: 0 }; ui(null); setStatus('손을 화면에 보여주세요'); return; }
     const cool = now < cooldownUntil;
+
+    if (!lm) {
+      // 빠르게 휘두르면 손이 몇 프레임 안 잡히거나 화면 밖으로 나간다: 기록을 바로 지우지 않고,
+      // 가장자리로 빠져나간 경우엔 조금 덜 움직였어도 휘두르기로 인정
+      if (now - lastSeen < GAP) {
+        const last = hist[hist.length - 1];
+        if (!cool && last && (last.x < 0.2 || last.x > 0.8) && trySwipe(swipeDx(last.x), now, 0.6)) return;
+        return;
+      }
+      hist.length = 0; hold = { name: '', since: 0, last: 0 }; okSince = 0; okArmed = true;
+      ui(null); setStatus('손을 카메라에 보여주세요' + fpsTxt); return;
+    }
+    lastSeen = now;
 
     const g = r.gestures && r.gestures[0] && r.gestures[0][0];
     const name = g && g.score > 0.5 ? g.categoryName : 'None';
 
-    if (name === 'Pointing_Up') {
+    /* 👌 */
+    const { pinch, extended } = okRatio(lm);
+    const isOk = pinch < 0.35 && extended >= 2;
+    if (pinch > 0.55) okArmed = true; // 손가락을 한 번 떼야 다음 👌를 받는다
+    if (isOk && okArmed) { if (!okSince || now - okLast > GAP) okSince = now; okLast = now; }
+    else if (now - okLast > GAP) okSince = 0;
+    const okP = okSince && okArmed ? Math.min(1, (now - okSince) / OK_HOLD) : 0;
+    if (!cool && okP >= 1) { okArmed = false; ui(null); return fire('next', '👌 다음 장'); }
+
+    if (name === 'Pointing_Up' && !isOk) {
       pointAt(lm[8]); hist.length = 0;
-      ui({ name, swipe: 0, hold: 0, cool }); setStatus('☝ 포인터 모드'); return;
+      ui({ name, swipe: 0, hold: 0, ok: 0, cool }); setStatus('☝ 포인터 모드' + fpsTxt); return;
     }
 
-    if (name !== hold.name) hold = { name, since: now };
-    if (now > cooldownUntil && now - hold.since > HOLD) {
-      if (name === 'Thumb_Up') { ui(null); return fire('next', '👍 한 줄', true); }
-      if (name === 'Thumb_Down') { ui(null); return fire('prev', '👎 한 줄', true); }
+    /* 👍/👎: 판정이 한두 프레임 튀어도 GAP 안이면 이어서 센다 */
+    if (name === hold.name) hold.last = now;
+    else if (!(hold.name && now - hold.last < GAP && name !== 'Thumb_Up' && name !== 'Thumb_Down')) hold = { name, since: now, last: now };
+    const holding = hold.name === 'Thumb_Up' || hold.name === 'Thumb_Down';
+    if (!cool && holding && now - hold.since > HOLD) {
+      ui(null);
+      return hold.name === 'Thumb_Up' ? fire('next', '👍 한 줄', true) : fire('prev', '👎 한 줄', true);
     }
 
     const x = 1 - lm[9].x; // 손바닥 중심, 거울 좌표 (발표자 기준 좌우)
     hist.push({ t: now, x });
     while (hist.length && now - hist[0].t > SWIPE_WINDOW) hist.shift();
-    const dx = hist.length > 1 ? x - hist[0].x : 0;
-    if (!cool && hist.length > 3) {
-      const dir = dx < -SWIPE_DIST ? 'next' : dx > SWIPE_DIST ? 'prev' : '';
-      const reversed = dir && lastDir && dir !== lastDir && now - lastFire < REVERSE_BLOCK;
-      if (dir && !reversed) { ui(null); return fire(dir, dir === 'next' ? '◀ 다음 장' : '이전 장 ▶'); }
-    }
-    const holding = name === 'Thumb_Up' || name === 'Thumb_Down';
+    const dx = swipeDx(x);
+    if (!cool && hist.length >= 3 && !isOk && trySwipe(dx, now)) return;
+
     ui({
-      name, cool,
+      name: holding ? hold.name : name, cool, ok: cool ? 0 : okP,
       swipe: cool ? 0 : Math.max(-1, Math.min(1, dx / SWIPE_DIST)),
       hold: holding && !cool ? Math.min(1, (now - hold.since) / HOLD) : 0,
     });
-    setStatus(cool ? '⏳ 잠시 대기…' : (LABEL[name] || name));
+    setStatus((cool ? '⏳ 잠시 대기…' : isOk ? '👌 유지' : (LABEL[name] || name)) + fpsTxt);
   }
 
   const toggle = () => ((on || loading) ? (!loading && stop()) : start());
@@ -243,5 +307,5 @@
   btn.addEventListener('click', toggle);
   document.body.appendChild(btn);
   setInterval(() => btn.classList.toggle('on', on || loading), 300);
-  window.Gesture = { start, stop };
+  window.Gesture = { start, stop, _test: { buildUI, process } };
 })();
