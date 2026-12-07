@@ -317,3 +317,8 @@ table.dtable { width: 100%; border-collapse: collapse; font-size: 32px; backgrou
 .gesture-toggle:hover { opacity: 1; box-shadow: 0 0 20px rgba(123,92,255,.5); }
 .gesture-toggle kbd { font: inherit; font-size: 11px; padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,.12); }
 .gesture-toggle.on { display: none; }
+@media (pointer: coarse) {
+  .gesture-toggle { opacity: .85; bottom: 40px; right: 12px; }
+  .gesture-toggle kbd { display: none; }
+  .gesture-panel { width: min(288px, 42vw); right: 12px; bottom: 40px; }
+}

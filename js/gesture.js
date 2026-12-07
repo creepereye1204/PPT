@@ -7,7 +7,7 @@
  * 영상은 브라우저 안에서만 처리되고 어디로도 전송되지 않는다.
  */
 (() => {
-  if (matchMedia('(pointer: coarse)').matches || !navigator.mediaDevices) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
 
   const VER = '0.10.14';
   const CDN = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VER}`;
