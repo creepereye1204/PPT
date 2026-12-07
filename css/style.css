@@ -277,3 +277,37 @@ table.dtable { width: 100%; border-collapse: collapse; font-size: 32px; backgrou
 .dtable.plain td:first-child { font-family: inherit; font-size: 30px; font-weight: 600; }
 .dtable.plain td { font-size: 30px; }
 .dtable.plain td:first-child { white-space: nowrap; }
+
+/* ---------- QR ---------- */
+.qr-block { display: flex; align-items: center; justify-content: center; gap: 36px; margin-top: 56px; }
+.qr-block .qr { width: 260px; height: 260px; padding: 14px; background: #fff; border-radius: 22px;
+  box-shadow: 0 0 0 2px rgba(123,92,255,.6), 0 0 60px rgba(76,201,240,.35); }
+.qr-cap { text-align: left; font-size: 34px; font-weight: 700; line-height: 1.5; }
+.qr-cap span { font-size: 24px; font-weight: 400; color: var(--muted, #9aa3c7); }
+.qr-overlay { position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center;
+  background: rgba(5,6,15,.82); backdrop-filter: blur(8px); }
+.qr-overlay[hidden] { display: none; }
+.qr-card { text-align: center; color: #fff; }
+.qr-card img { width: min(62vh, 80vw); height: auto; padding: 2.4vh; background: #fff; border-radius: 3vh;
+  box-shadow: 0 0 0 3px rgba(123,92,255,.7), 0 0 120px rgba(76,201,240,.4); }
+.qr-card p { font-size: 3.4vh; font-weight: 700; margin: 3vh 0 1vh; }
+.qr-card small { font-size: 1.8vh; opacity: .6; }
+
+/* ---------- 손 제스처 패널 ---------- */
+.gesture-panel { position: fixed; right: 24px; bottom: 44px; z-index: 8000; width: 288px;
+  border-radius: 16px; overflow: hidden; background: rgba(8,10,24,.85);
+  border: 1px solid rgba(123,92,255,.5); box-shadow: 0 10px 40px rgba(0,0,0,.5); font-size: 13px; color: #dfe4fb; }
+.gesture-panel[hidden] { display: none; }
+.gp-view { position: relative; aspect-ratio: 4 / 3; background: #05060f; }
+.gp-view video, .gp-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.gp-view video { opacity: .55; }
+.gp-toast { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%) scale(.8); opacity: 0;
+  padding: 8px 18px; border-radius: 999px; background: linear-gradient(90deg, #4cc9f0, #7b5cff, #f72585);
+  font-size: 20px; font-weight: 800; color: #fff; transition: .2s; white-space: nowrap; }
+.gp-toast.show { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+.gp-bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; }
+.gp-dot { width: 8px; height: 8px; border-radius: 50%; background: #777; flex: none; }
+.gesture-panel.live .gp-dot { background: #f72585; box-shadow: 0 0 8px #f72585; }
+.gp-status { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-bar button { background: none; border: 0; color: inherit; font-size: 15px; opacity: .7; padding: 2px 6px; }
+.gp-bar button:hover { opacity: 1; }

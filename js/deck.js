@@ -76,7 +76,7 @@
   });
 
   document.addEventListener('click', (e) => {
-    if (e.target.closest('a, button, pre')) return;
+    if (e.target.closest('a, button, pre, .gesture-panel, .qr-overlay')) return;
     e.clientX < window.innerWidth / 3 ? prev() : next();
   });
 
@@ -88,6 +88,8 @@
     if (Math.abs(dx) > 50) dx < 0 ? next() : prev();
     tx = null;
   });
+
+  window.Deck = { next, prev, go };
 
   window.addEventListener('resize', fit);
   fit();

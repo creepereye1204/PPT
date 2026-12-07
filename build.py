@@ -356,7 +356,11 @@ S.append(diagram('추가 제안 · 무중단 배포', '블루그린으로 끊김
 
 S.append(slide('''      <p class="eyebrow">Next</p>
       <h1><span class="gradient-text">함께 정해요</span></h1>
-      <p class="lead">다음 할 일 — 현황 조사 · 역할 지정 · 인터뷰 일정</p>''', 'pulse', 'center'))
+      <p class="lead">다음 할 일 — 현황 조사 · 역할 지정 · 인터뷰 일정</p>
+      <div class="qr-block">
+        <img class="qr" src="img/qr.svg" alt="접속 QR 코드" />
+        <p class="qr-cap">휴대폰 카메라로 스캔해서 바로 접속<br><span>Q 키로 언제든 크게 띄울 수 있어요</span></p>
+      </div>''', 'pulse', 'center'))
 
 HEAD = '''<!doctype html>
 <html lang="ko">
@@ -385,6 +389,14 @@ FOOT = '''
   </div>
   <div class="progress"><span id="progress"></span></div>
 
+  <div class="qr-overlay" id="qrOverlay" hidden>
+    <div class="qr-card">
+      <img src="img/qr.svg" alt="접속 QR 코드" />
+      <p>휴대폰 카메라로 스캔하세요</p>
+      <small>Q 또는 Esc로 닫기</small>
+    </div>
+  </div>
+
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="js/backgrounds.js"></script>
@@ -392,6 +404,8 @@ FOOT = '''
   <script src="js/hero3d.js"></script>
   <script src="js/deck.js"></script>
   <script src="js/cursor.js"></script>
+  <script src="js/qr.js"></script>
+  <script src="js/gesture.js"></script>
 </body>
 </html>
 '''
