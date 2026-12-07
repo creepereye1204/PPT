@@ -15,9 +15,9 @@
 
   const COOLDOWN = 1000;      // 한 번 넘긴 뒤 무시하는 시간 (ms)
   const REVERSE_BLOCK = 1800; // 휘두른 뒤 손을 되돌리는 동작을 반대 방향으로 오인하지 않게
-  const SWIPE_DIST = 0.22;    // 화면 너비 대비 이동 거리
-  const SWIPE_WINDOW = 350;   // 이 시간 안에 이동해야 스와이프 (ms)
-  const HOLD = 450;           // 👍/👎 유지 시간 (ms)
+  const SWIPE_DIST = 0.14;    // 화면 너비 대비 이동 거리 (작게 휘둘러도 인식)
+  const SWIPE_WINDOW = 500;   // 이 시간 안에 이동해야 스와이프 (ms, 천천히 휘둘러도 인식)
+  const HOLD = 300;           // 👍/👎 유지 시간 (ms)
 
   const LINKS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
     [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
@@ -200,7 +200,7 @@
     const cool = now < cooldownUntil;
 
     const g = r.gestures && r.gestures[0] && r.gestures[0][0];
-    const name = g && g.score > 0.6 ? g.categoryName : 'None';
+    const name = g && g.score > 0.5 ? g.categoryName : 'None';
 
     if (name === 'Pointing_Up') {
       pointAt(lm[8]); hist.length = 0;
