@@ -62,7 +62,11 @@ S = []
 S.append(slide('''      <div class="hero3d" data-hero3d></div>
       <p class="eyebrow">AX 세팅 제안 · 2026.12</p>
       <h1>레거시 근태앱,<br><span class="gradient-text">Claude로 개선하기</span></h1>
-      <p class="lead">하네스 · 루프 · 문서 · 인수인계 세팅안</p>''', 'neural', 'center'))
+      <p class="lead">하네스 · 루프 · 문서 · 인수인계 세팅안</p>
+      <div class="qr-block">
+        <img class="qr" src="img/qr.svg" alt="접속 QR 코드" />
+        <p class="qr-cap">휴대폰 카메라로 스캔해서 바로 접속<br><span>Q 키로 언제든 크게 띄울 수 있어요</span></p>
+      </div>''', 'neural', 'center'))
 
 S.append(slide(f'''      <p class="eyebrow">Agenda</p>
       <h2>오늘 이야기할 것</h2>

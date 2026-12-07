@@ -181,8 +181,17 @@
     setStatus(LABEL[name] || name);
   }
 
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'g' || e.key === 'G') (on || loading) ? (!loading && stop()) : start();
-  });
+  const toggle = () => ((on || loading) ? (!loading && stop()) : start());
+  document.addEventListener('keydown', (e) => { if (e.key === 'g' || e.key === 'G') toggle(); });
+
+  /* 화면 오른쪽 아래 켜기 버튼 */
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'gesture-toggle';
+  btn.title = '웹캠 손 제스처 켜기/끄기 (G)';
+  btn.innerHTML = '<span>✋</span> 제스처 <kbd>G</kbd>';
+  btn.addEventListener('click', toggle);
+  document.body.appendChild(btn);
+  setInterval(() => btn.classList.toggle('on', on || loading), 300);
   window.Gesture = { start, stop };
 })();
