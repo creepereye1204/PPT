@@ -1,6 +1,7 @@
 /**
  * 웹캠 손 제스처로 슬라이드 제어 (MediaPipe Gesture Recognizer)
  *  G 키            : 켜기 / 끄기 (처음 켤 때 모델 다운로드 + 카메라 권한 요청)
+ *  [ / ] 키        : 감도 낮추기 / 높이기 (1~10, 패널 슬라이더로도 조절)
  *  손 왼쪽으로 휘두르기 : 다음 장 (문장은 자동으로 차례차례) · 오른쪽 : 이전 장
  *  👌 OK 사인        : 다음 장 (가장 확실하게 인식됨)
  *  👍 잠깐 유지       : 한 줄 앞으로  · 👎 잠깐 유지 : 한 줄 뒤로
@@ -14,13 +15,25 @@
   const CDN = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VER}`;
   const MODEL = 'https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task';
 
-  const COOLDOWN = 1000;      // 한 번 넘긴 뒤 무시하는 시간 (ms)
+  /* 감도 1(둔감) ~ 10(민감). 패널 슬라이더나 [ ] 키로 바꾸고, 브라우저에 기억된다.
+   * 아래 둔감(1)·민감(10) 값 사이를 비례해서 쓴다.
+   *  dist   : 휘두르기로 인정하는 이동 거리 (카메라 화면 폭 대비)
+   *  win    : 이 시간 안에 dist만큼 움직여야 휘두르기 (ms)
+   *  hold   : 👍/👎 유지 시간 (ms)      · ok    : 👌 유지 시간 (ms)
+   *  score  : 손 모양 판정 최소 확신도   · cool  : 넘긴 뒤 무시하는 시간 (ms)
+   *  exit   : 손이 화면 밖으로 빠져나갈 때 dist에 곱하는 비율 */
+  const LOW  = { dist: 0.28, win: 340, hold: 700, ok: 350, score: 0.75, cool: 1900, exit: 0.9 };
+  const HIGH = { dist: 0.13, win: 500, hold: 280, ok: 140, score: 0.50, cool: 1000, exit: 0.6 };
+  const DEFAULT_LEVEL = 4;
+  const preset = (lv) => {
+    const k = (lv - 1) / 9, o = {};
+    for (const key in LOW) o[key] = LOW[key] + (HIGH[key] - LOW[key]) * k;
+    return o;
+  };
+  let level = Math.min(10, Math.max(1, parseInt(localStorage.getItem('gestureLevel'), 10) || DEFAULT_LEVEL));
+  let C = preset(level);
   const REVERSE_BLOCK = 1800; // 휘두른 뒤 손을 되돌리는 동작을 반대 방향으로 오인하지 않게
-  const SWIPE_DIST = 0.14;    // 화면 너비 대비 이동 거리 (작게 휘둘러도 인식)
-  const SWIPE_WINDOW = 500;   // 이 시간 안에 이동해야 스와이프 (ms, 천천히 휘둘러도 인식)
-  const HOLD = 300;           // 👍/👎 유지 시간 (ms)
   const GAP = 300;            // 손이 잠깐 안 잡히거나 동작 판정이 잠깐 튀어도 이어서 본다 (ms)
-  const OK_HOLD = 150;        // 👌 유지 시간 (ms)
 
   const LINKS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
     [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
@@ -53,7 +66,8 @@
         <li data-g="Thumb_Down"><em>👎</em>잠깐 유지<b>◀ 한 줄</b><s></s></li>
         <li data-g="Pointing_Up"><em>☝</em>검지 세우기<b>포인터</b></li>
       </ul>
-      <div class="gp-bar"><span class="gp-dot"></span><span class="gp-status"></span><button type="button" title="끄기 (G)">✕</button></div>`;
+      <label class="gp-level"><span>감도</span><small>둔감</small><input type="range" min="1" max="10" step="1"><small>민감</small><b></b></label>
+      <div class="gp-bar"><span class="gp-dot"></span><span class="gp-status"></span><button type="button" class="gp-close" title="끄기 (G)">✕</button></div>`;
     document.body.appendChild(panel);
     fillEl = panel.querySelector('.gp-fill');
     guide = Object.fromEntries([...panel.querySelectorAll('.gp-guide li')].map((li) => [li.dataset.g, li]));
@@ -71,7 +85,19 @@
     ctx = canvas.getContext('2d');
     statusEl = panel.querySelector('.gp-status');
     toastEl = panel.querySelector('.gp-toast');
-    panel.querySelector('button').addEventListener('click', () => stop());
+    panel.querySelector('.gp-close').addEventListener('click', () => stop());
+    const range = panel.querySelector('.gp-level input');
+    range.addEventListener('input', () => setLevel(+range.value));
+    range.addEventListener('change', () => range.blur()); // 화살표 키가 슬라이드 이동으로 돌아가게
+    setLevel(level);
+  }
+
+  function setLevel(lv) {
+    level = Math.min(10, Math.max(1, lv)); C = preset(level);
+    localStorage.setItem('gestureLevel', level);
+    if (!panel) return;
+    panel.querySelector('.gp-level input').value = level;
+    panel.querySelector('.gp-level b').textContent = level;
   }
 
   const setStatus = (s) => { if (statusEl.textContent !== s) statusEl.textContent = s; };
@@ -96,8 +122,8 @@
         const files = await FilesetResolver.forVisionTasks(`${CDN}/wasm`);
         const opts = (delegate) => ({
           baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: 'VIDEO', numHands: 1,
-          // 기본값 0.5보다 낮춰서 멀리 있거나 빠르게 움직이는 손도 놓치지 않게
-          minHandDetectionConfidence: 0.3, minHandPresenceConfidence: 0.3, minTrackingConfidence: 0.3,
+          // 기본값 0.5보다 조금 낮춰서 멀리 있거나 빠르게 움직이는 손도 덜 놓치게
+          minHandDetectionConfidence: 0.4, minHandPresenceConfidence: 0.4, minTrackingConfidence: 0.4,
         });
         try { recognizer = await GestureRecognizer.createFromOptions(files, opts('GPU')); }
         catch { recognizer = await GestureRecognizer.createFromOptions(files, opts('CPU')); }
@@ -137,7 +163,7 @@
   let frameNow = 0; // 지금 처리 중인 프레임 시각
   function fire(dir, text, step = false) {
     const now = frameNow;
-    cooldownUntil = now + COOLDOWN;
+    cooldownUntil = now + C.cool;
     lastDir = dir; lastFire = now;
     hist.length = 0;
     hold = { name: '', since: 0, last: 0 };
@@ -217,7 +243,7 @@
   }
 
   function trySwipe(dx, now, scale = 1) {
-    const dir = dx < -SWIPE_DIST * scale ? 'next' : dx > SWIPE_DIST * scale ? 'prev' : '';
+    const dir = dx < -C.dist * scale ? 'next' : dx > C.dist * scale ? 'prev' : '';
     const reversed = dir && lastDir && dir !== lastDir && now - lastFire < REVERSE_BLOCK;
     if (dir && !reversed) { ui(null); fire(dir, dir === 'next' ? '◀ 다음 장' : '이전 장 ▶'); return true; }
     return false;
@@ -247,7 +273,7 @@
       // 가장자리로 빠져나간 경우엔 조금 덜 움직였어도 휘두르기로 인정
       if (now - lastSeen < GAP) {
         const last = hist[hist.length - 1];
-        if (!cool && last && (last.x < 0.2 || last.x > 0.8) && trySwipe(swipeDx(last.x), now, 0.6)) return;
+        if (!cool && last && (last.x < 0.15 || last.x > 0.85) && trySwipe(swipeDx(last.x), now, C.exit)) return;
         return;
       }
       hist.length = 0; hold = { name: '', since: 0, last: 0 }; okSince = 0; okArmed = true;
@@ -256,7 +282,7 @@
     lastSeen = now;
 
     const g = r.gestures && r.gestures[0] && r.gestures[0][0];
-    const name = g && g.score > 0.5 ? g.categoryName : 'None';
+    const name = g && g.score > C.score ? g.categoryName : 'None';
 
     /* 👌 */
     const { pinch, extended } = okRatio(lm);
@@ -264,7 +290,7 @@
     if (pinch > 0.55) okArmed = true; // 손가락을 한 번 떼야 다음 👌를 받는다
     if (isOk && okArmed) { if (!okSince || now - okLast > GAP) okSince = now; okLast = now; }
     else if (now - okLast > GAP) okSince = 0;
-    const okP = okSince && okArmed ? Math.min(1, (now - okSince) / OK_HOLD) : 0;
+    const okP = okSince && okArmed ? Math.min(1, (now - okSince) / C.ok) : 0;
     if (!cool && okP >= 1) { okArmed = false; ui(null); return fire('next', '👌 다음 장'); }
 
     if (name === 'Pointing_Up' && !isOk) {
@@ -276,27 +302,30 @@
     if (name === hold.name) hold.last = now;
     else if (!(hold.name && now - hold.last < GAP && name !== 'Thumb_Up' && name !== 'Thumb_Down')) hold = { name, since: now, last: now };
     const holding = hold.name === 'Thumb_Up' || hold.name === 'Thumb_Down';
-    if (!cool && holding && now - hold.since > HOLD) {
+    if (!cool && holding && now - hold.since > C.hold) {
       ui(null);
       return hold.name === 'Thumb_Up' ? fire('next', '👍 한 줄', true) : fire('prev', '👎 한 줄', true);
     }
 
     const x = 1 - lm[9].x; // 손바닥 중심, 거울 좌표 (발표자 기준 좌우)
     hist.push({ t: now, x });
-    while (hist.length && now - hist[0].t > SWIPE_WINDOW) hist.shift();
+    while (hist.length && now - hist[0].t > C.win) hist.shift();
     const dx = swipeDx(x);
     if (!cool && hist.length >= 3 && !isOk && trySwipe(dx, now)) return;
 
     ui({
       name: holding ? hold.name : name, cool, ok: cool ? 0 : okP,
-      swipe: cool ? 0 : Math.max(-1, Math.min(1, dx / SWIPE_DIST)),
-      hold: holding && !cool ? Math.min(1, (now - hold.since) / HOLD) : 0,
+      swipe: cool ? 0 : Math.max(-1, Math.min(1, dx / C.dist)),
+      hold: holding && !cool ? Math.min(1, (now - hold.since) / C.hold) : 0,
     });
     setStatus((cool ? '⏳ 잠시 대기…' : isOk ? '👌 유지' : (LABEL[name] || name)) + fpsTxt);
   }
 
   const toggle = () => ((on || loading) ? (!loading && stop()) : start());
-  document.addEventListener('keydown', (e) => { if (e.key === 'g' || e.key === 'G') toggle(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'g' || e.key === 'G') toggle();
+    else if (on && (e.key === '[' || e.key === ']')) { setLevel(level + (e.key === ']' ? 1 : -1)); toast(`감도 ${level}`); }
+  });
 
   /* 화면 오른쪽 아래 켜기 버튼 */
   const btn = document.createElement('button');
@@ -307,5 +336,5 @@
   btn.addEventListener('click', toggle);
   document.body.appendChild(btn);
   setInterval(() => btn.classList.toggle('on', on || loading), 300);
-  window.Gesture = { start, stop, _test: { buildUI, process } };
+  window.Gesture = { start, stop, _test: { buildUI, process, setLevel } };
 })();

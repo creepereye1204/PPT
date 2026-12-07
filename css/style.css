@@ -348,3 +348,7 @@ table.dtable { width: 100%; border-collapse: collapse; font-size: 32px; backgrou
 .gx-edge.fire { animation: gxFire .6s ease-out; }
 @keyframes gxFire { 0% { opacity: 1; } 100% { opacity: 0; } }
 @media (pointer: coarse) { .gesture-panel { width: min(320px, 46vw); } .gp-guide li { font-size: 11px; padding: 2px 6px; } }
+.gp-level { display: flex; align-items: center; gap: 6px; margin: 6px 10px 0; font-size: 12px; }
+.gp-level small { font-size: 10px; opacity: .55; }
+.gp-level input { flex: 1; accent-color: #7b5cff; min-width: 0; }
+.gp-level b { width: 18px; text-align: right; color: #4cc9f0; }
