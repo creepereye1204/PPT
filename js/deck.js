@@ -19,7 +19,9 @@
     stage.style.transform = `translate(-50%, -50%) scale(${s})`;
   }
 
+  let cascadeTimer = 0;
   function go(n, revealAll = false) {
+    clearInterval(cascadeTimer);
     n = Math.max(0, Math.min(slides.length - 1, n));
     slides.forEach((el, i) => {
       el.classList.toggle('active', i === n);
@@ -89,7 +91,18 @@
     tx = null;
   });
 
-  window.Deck = { next, prev, go };
+  /* 제스처용: 한 번에 장 단위로 이동하고, 다음 장의 문장은 자동으로 차례차례 나타난다 */
+  function nextSlide() {
+    if (cur >= slides.length - 1) return;
+    go(cur + 1);
+    cascadeTimer = setInterval(() => {
+      const h = slides[cur].querySelector('.fragment:not(.visible)');
+      h ? h.classList.add('visible') : clearInterval(cascadeTimer);
+    }, 550);
+  }
+  function prevSlide() { if (cur > 0) go(cur - 1, true); }
+
+  window.Deck = { next, prev, go, nextSlide, prevSlide };
 
   window.addEventListener('resize', fit);
   fit();
